@@ -44,7 +44,7 @@ void extractGPS(String data) {
   for (int i = 0; i < data.length(); i++) {
     if (data[i] == ',') {
 
-      if (index < 10) {   // 🔥 PROTECTION ADDED
+      if (index < 10) { 
         commas[index++] = i;
       } else {
         break;            // stop if array full
@@ -53,7 +53,6 @@ void extractGPS(String data) {
     }
   }
 
-  // 🔥 VALIDATION (VERY IMPORTANT)
   if (index < 7) {
     Serial.println("GPS parse error");
     return;
@@ -110,7 +109,7 @@ void connectGPRS() {
   sim808.println("AT+SAPBR=3,1,\"CONTYPE\",\"GPRS\"");
   delay(1000);
 
-  sim808.println("AT+SAPBR=3,1,\"APN\",\"dialogbb\""); // 🔥 CHANGE if needed
+  sim808.println("AT+SAPBR=3,1,\"APN\",\"dialogbb\"");
   delay(2000);
 
   sim808.println("AT+SAPBR=1,1");
@@ -280,7 +279,7 @@ void loop() {
 
   gpsData = "";
 
-  // 🔥 SAFE SERIAL READ (fixed)
+  
   unsigned long start = millis();
 
   while (millis() - start < 1000) {
@@ -299,7 +298,7 @@ void loop() {
   if (gpsData.indexOf("+CGNSINF: 1,1") != -1) {
     extractGPS(gpsData);
 
-    // 🔥 safer printing (no heavy String concat)
+   
     Serial.print("Lat: ");
     Serial.println(latitude);
 

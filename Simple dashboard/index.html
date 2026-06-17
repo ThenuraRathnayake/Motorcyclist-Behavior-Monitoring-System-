@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Motorcyclist Dashboard</title>
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+  <style>
+    body {
+      font-family: Arial;
+      background: #0f172a;
+      color: white;
+      text-align: center;
+    }
+
+    h1 {
+      margin-top: 20px;
+    }
+
+    .section {
+      margin-top: 30px;
+    }
+
+    .card {
+      background: #1e293b;
+      padding: 20px;
+      margin: 10px;
+      border-radius: 10px;
+      display: inline-block;
+      width: 220px;
+    }
+
+    .value {
+      font-size: 24px;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>Motorcyclist Monitoring Dashboard</h1>
+
+<!-- 🔵 REAL-TIME LOCATION -->
+<div class="section">
+  <h2>Live Location</h2>
+
+  <div class="card">
+    <h3>Latitude</h3>
+    <div id="lat" class="value">0</div>
+  </div>
+
+  <div class="card">
+    <h3>Longitude</h3>
+    <div id="lon" class="value">0</div>
+  </div>
+</div>
+
+<!-- 🟡 DAILY STATS -->
+<div class="section">
+  <h2>Daily Statistics</h2>
+
+  <div class="card">
+    <h3>Overspeed Time</h3>
+    <div id="overspeed" class="value">0</div>
+  </div>
+
+  <div class="card">
+    <h3>Harsh Acceleration</h3>
+    <div id="accel" class="value">0</div>
+  </div>
+
+  <div class="card">
+    <h3>Harsh Deceleration</h3>
+    <div id="brake" class="value">0</div>
+  </div>
+
+  <div class="card">
+    <h3>Harsh Cornering</h3>
+    <div id="corner" class="value">0</div>
+  </div>
+
+  <div class="card">
+    <h3>Total Distance</h3>
+    <div id="distance" class="value">0</div>
+  </div>
+
+  <div class="card">
+    <h3>Max Speed</h3>
+    <div id="maxSpeed" class="value">0</div>
+  </div>
+</div>
+
+<!-- 🟢 FINAL SCORE -->
+<div class="section">
+  <h2>Driver Score</h2>
+
+  <div class="card">
+    <h3>Score</h3>
+    <div id="score" class="value">100</div>
+  </div>
+</div>
+<script>
+const firebaseConfig = {
+  databaseURL: "https://motorcyclist-monitoring-system-default-rtdb.firebaseio.com/"
+};
+
+const app = firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const ref = db.ref("data");
+
+ref.on("value", (snapshot) => {
+  const d = snapshot.val();
+  console.log("Data updated:", d);
+
+  if (d) {
+    const entries = Object.values(d);
+    console.log("All entries:", entries);
+    entries.sort((a, b) => a.timestamp - b.timestamp);
+
+    const latest = entries[entries.length - 1];
+    console.log("Latest entry:", latest);
+    if (latest) {
+      document.getElementById("lat").innerText = latest.lat || 0;
+      document.getElementById("lon").innerText = latest.lon || 0;
+
+      document.getElementById("overspeed").innerText = (latest.overspeedTime || 0) + " sec";
+      document.getElementById("accel").innerText = latest.harshAccel || 0;
+      document.getElementById("brake").innerText = latest.harshBrake || 0;
+      document.getElementById("corner").innerText = latest.harshCorner || 0;
+
+      document.getElementById("distance").innerText = (latest.totalDistance || 0) + " m";
+      document.getElementById("maxSpeed").innerText = latest.maxSpeed || 0;
+
+      document.getElementById("score").innerText = latest.driverScore || 0;
+    }
+  }
+});
+</script>
+
+</body>
+</html>
