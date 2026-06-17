@@ -1,0 +1,9 @@
+Removed Pin From Net: NetName=5V_Sim Pin=C3--
+Removed Pin From Net: NetName=GND Pin=C3-+
+Removed Pin From Net: NetName=5V_Sim Pin=C4--
+Removed Pin From Net: NetName=GND Pin=C4-+
+Added Pin To Net: NetName=GND Pin=C3--
+Added Pin To Net: NetName=5V_Sim Pin=C3-+
+Added Pin To Net: NetName=GND Pin=C4--
+Added Pin To Net: NetName=5V_Sim Pin=C4-+
+Added Member To Class: ClassName=project_sem_1 Member=Component C3 1000u

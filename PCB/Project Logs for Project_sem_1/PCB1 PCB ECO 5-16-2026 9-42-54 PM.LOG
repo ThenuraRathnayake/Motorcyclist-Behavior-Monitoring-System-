@@ -1,0 +1,7 @@
+Removed Pin From Net: NetName=5V_Sim Pin=C3--
+Removed Pin From Net: NetName=GND Pin=C3-+
+Removed Member From Class: ClassName=project_sem_1 Member=C?
+Change Component Footprint: Designator=C4 Old Footprint=MY_E2.5-7mm New Footprint=MY_E5-10.5mm
+Change Component Designator: OldDesignator=C? NewDesignator=C3
+Added Pin To Net: NetName=5V_Sim Pin=C3--
+Added Pin To Net: NetName=GND Pin=C3-+

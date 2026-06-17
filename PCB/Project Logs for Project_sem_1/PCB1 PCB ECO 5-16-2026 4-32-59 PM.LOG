@@ -1,0 +1,4 @@
+Removed Pin From Net: NetName=3.3V Pin=MPU6050-3
+Removed Pin From Net: NetName=NetESP32-WROOM-32D_15 Pin=MPU6050-4
+Added Pin To Net: NetName=NetESP32-WROOM-32D_15 Pin=MPU6050-3
+Added Pin To Net: NetName=3.3V Pin=MPU6050-4

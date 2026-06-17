@@ -1,0 +1,5 @@
+Added Component: Designator=C?(MY_E10-35mm)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "C-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "1000u"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Volte"; Value = "25v"; VariantName = "[No Variations]"
+Added Member To Class: ClassName=project_sem_1 Member=Component C? 1000u

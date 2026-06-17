@@ -1,0 +1,3 @@
+Change Component Comment : Designator=P5 Old Comment=CP2102 New Comment=
+Change Component Designator: OldDesignator=P5 NewDesignator=CP2102
+Change Net Name : Old Net Name=NetP5_5 New Net Name=NetCP2102_5

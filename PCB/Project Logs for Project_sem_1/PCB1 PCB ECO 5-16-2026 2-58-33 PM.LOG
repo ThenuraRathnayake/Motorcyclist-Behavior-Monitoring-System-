@@ -1,0 +1,189 @@
+Added Component: Designator=AMS1117-3.3(SOT229P700X180-4N)
+Add component (AddParameter): Name = "Check_prices"; Value = "https://www.snapeda.com/parts/AMS1117-3.3/ams/view-part/?ref=eda"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MF"; Value = "ams AG"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MP"; Value = "AMS1117-3.3"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Package"; Value = "SOT-223 Seeed Technology"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "SnapEDA_Link"; Value = "https://www.snapeda.com/parts/AMS1117-3.3/ams/view-part/?ref=snap"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = ""; VariantName = "[No Variations]"
+Added Component: Designator=Buzzer(MY_FE03W)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 3-AS"; VariantName = "[No Variations]"
+Added Component: Designator=C1(MY_E2.5-5mm)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "C-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "10u"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Volte"; Value = "25v"; VariantName = "[No Variations]"
+Added Component: Designator=C2(MY_E2.5-5mm)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "C-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "10u"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Volte"; Value = "25v"; VariantName = "[No Variations]"
+Added Component: Designator=C3(MY_E2.5-7mm)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "C-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "1000u"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Volte"; Value = "25v"; VariantName = "[No Variations]"
+Added Component: Designator=C4(MY_E2.5-7mm)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "C-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "1000u"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Volte"; Value = "25v"; VariantName = "[No Variations]"
+Added Component: Designator=CP2102(MY_FE06)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 6-AS"; VariantName = "[No Variations]"
+Added Component: Designator=D1(LED_OF-SMD3528WC)
+Add component (AddParameter): Name = "Check_prices"; Value = "https://www.snapeda.com/parts/OF-SMD3528WC/Optoflash/view-part/?ref=eda"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MF"; Value = "Optoflash"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MP"; Value = "OF-SMD3528WC"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Package"; Value = "PLCC-2 Optoflash"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "SnapEDA_Link"; Value = "https://www.snapeda.com/parts/OF-SMD3528WC/Optoflash/view-part/?ref=snap"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = ""; VariantName = "[No Variations]"
+Added Component: Designator=D2(LED_OF-SMD3528WC)
+Add component (AddParameter): Name = "Check_prices"; Value = "https://www.snapeda.com/parts/OF-SMD3528WC/Optoflash/view-part/?ref=eda"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MF"; Value = "Optoflash"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MP"; Value = "OF-SMD3528WC"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Package"; Value = "PLCC-2 Optoflash"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "SnapEDA_Link"; Value = "https://www.snapeda.com/parts/OF-SMD3528WC/Optoflash/view-part/?ref=snap"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = ""; VariantName = "[No Variations]"
+Added Component: Designator=ESP32-WROOM-32D(MODULE_ESP32-WROOM-32D)
+Add component (AddParameter): Name = "Check_prices"; Value = "https://www.snapeda.com/parts/ESP32-WROOM-32D/Espressif+Systems/view-part/?ref=eda"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Component Type"; Value = "Standard"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Design Item ID"; Value = "ESP32-WROOM-32D"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MF"; Value = "Espressif Systems"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "MP"; Value = "ESP32-WROOM-32D"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Package"; Value = "Non Standard Espressif Systems"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Pin Count"; Value = "58"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "SnapEDA_Link"; Value = "https://www.snapeda.com/parts/ESP32-WROOM-32D/Espressif+Systems/view-part/?ref=snap"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Source"; Value = "ESP32-WROOM-32D.SchLib"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = ""; VariantName = "[No Variations]"
+Added Component: Designator=MPU6050(MY_FE04)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 4-AS"; VariantName = "[No Variations]"
+Added Component: Designator=P1(My_CN2)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 2-AS"; VariantName = "[No Variations]"
+Added Component: Designator=P2(My_CN2)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 2-AS"; VariantName = "[No Variations]"
+Added Component: Designator=R1(MY_1206)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Res-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "330"; VariantName = "[No Variations]"
+Added Component: Designator=R2(MY_1206)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Res-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "330"; VariantName = "[No Variations]"
+Added Component: Designator=R3(MY_1206)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Res-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "10k"; VariantName = "[No Variations]"
+Added Component: Designator=R4(MY_1206)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Res-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "10k"; VariantName = "[No Variations]"
+Added Component: Designator=SD(MY_FE06W)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 6-AS"; VariantName = "[No Variations]"
+Added Component: Designator=Sim TX,RX,GND(My_CN3)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 3-AS"; VariantName = "[No Variations]"
+Added Component: Designator=Sim Vcc,D9(My_CN2)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 2-AS"; VariantName = "[No Variations]"
+Added Component: Designator=sw1(MY_TACTILE-PTH)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Tac switch-AS"; VariantName = "[No Variations]"
+Added Component: Designator=sw2(MY_TACTILE-PTH)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Tac switch-AS"; VariantName = "[No Variations]"
+Added Pin To Net: NetName=3.3V Pin=AMS1117-3.3-2
+Added Pin To Net: NetName=3.3V Pin=Buzzer-1
+Added Pin To Net: NetName=3.3V Pin=C1-+
+Added Pin To Net: NetName=3.3V Pin=ESP32-WROOM-32D-2
+Added Pin To Net: NetName=3.3V Pin=MPU6050-3
+Added Pin To Net: NetName=3.3V Pin=R3-1
+Added Pin To Net: NetName=3.3V Pin=R4-1
+Added Net: Name=3.3V
+Added Pin To Net: NetName=5V Pin=AMS1117-3.3-3
+Added Pin To Net: NetName=5V Pin=C2-+
+Added Pin To Net: NetName=5V Pin=P1-1
+Added Pin To Net: NetName=5V Pin=SD-5
+Added Net: Name=5V
+Added Pin To Net: NetName=5V_Sim Pin=C3--
+Added Pin To Net: NetName=5V_Sim Pin=C4--
+Added Pin To Net: NetName=5V_Sim Pin=P2-1
+Added Pin To Net: NetName=5V_Sim Pin=Sim Vcc,D9-1
+Added Net: Name=5V_Sim
+Added Pin To Net: NetName=GND Pin=AMS1117-3.3-1
+Added Pin To Net: NetName=GND Pin=C1--
+Added Pin To Net: NetName=GND Pin=C2--
+Added Pin To Net: NetName=GND Pin=ESP32-WROOM-32D-39_3
+Added Pin To Net: NetName=GND Pin=ESP32-WROOM-32D-39_21
+Added Pin To Net: NetName=GND Pin=P1-2
+Added Pin To Net: NetName=GND Pin=P2-2
+Added Pin To Net: NetName=GND Pin=R1-2
+Added Pin To Net: NetName=GND Pin=R2-2
+Added Pin To Net: NetName=GND Pin=sw1-2
+Added Pin To Net: NetName=GND Pin=sw1-2
+Added Pin To Net: NetName=GND Pin=sw2-2
+Added Pin To Net: NetName=GND Pin=sw2-2
+Added Net: Name=GND
+Added Pin To Net: NetName=IO-0 Pin=ESP32-WROOM-32D-25
+Added Pin To Net: NetName=IO-0 Pin=R3-2
+Added Pin To Net: NetName=IO-0 Pin=sw1-1
+Added Pin To Net: NetName=IO-0 Pin=sw1-1
+Added Net: Name=IO-0
+Added Pin To Net: NetName=NetBuzzer_2 Pin=Buzzer-2
+Added Pin To Net: NetName=NetBuzzer_2 Pin=ESP32-WROOM-32D-10
+Added Net: Name=NetBuzzer_2
+Added Pin To Net: NetName=NetBuzzer_3 Pin=Buzzer-3
+Added Pin To Net: NetName=NetBuzzer_3 Pin=ESP32-WROOM-32D-39_1
+Added Net: Name=NetBuzzer_3
+Added Pin To Net: NetName=NetC3_+ Pin=C3-+
+Added Pin To Net: NetName=NetC3_+ Pin=C4-+
+Added Pin To Net: NetName=NetC3_+ Pin=ESP32-WROOM-32D-1
+Added Pin To Net: NetName=NetC3_+ Pin=Sim TX,RX,GND-3
+Added Net: Name=NetC3_+
+Added Pin To Net: NetName=NetCP2102_5 Pin=CP2102-5
+Added Pin To Net: NetName=NetCP2102_5 Pin=ESP32-WROOM-32D-39_2
+Added Net: Name=NetCP2102_5
+Added Pin To Net: NetName=NetD1_A Pin=D1-A
+Added Pin To Net: NetName=NetD1_A Pin=ESP32-WROOM-32D-24
+Added Net: Name=NetD1_A
+Added Pin To Net: NetName=NetD1_C Pin=D1-C
+Added Pin To Net: NetName=NetD1_C Pin=R1-1
+Added Net: Name=NetD1_C
+Added Pin To Net: NetName=NetD2_A Pin=D2-A
+Added Pin To Net: NetName=NetD2_A Pin=ESP32-WROOM-32D-26
+Added Net: Name=NetD2_A
+Added Pin To Net: NetName=NetD2_C Pin=D2-C
+Added Pin To Net: NetName=NetD2_C Pin=R2-1
+Added Net: Name=NetD2_C
+Added Pin To Net: NetName=NetESP32-WROOM-32D_3 Pin=ESP32-WROOM-32D-3
+Added Pin To Net: NetName=NetESP32-WROOM-32D_3 Pin=R4-2
+Added Pin To Net: NetName=NetESP32-WROOM-32D_3 Pin=sw2-1
+Added Pin To Net: NetName=NetESP32-WROOM-32D_3 Pin=sw2-1
+Added Net: Name=NetESP32-WROOM-32D_3
+Added Pin To Net: NetName=NetESP32-WROOM-32D_11 Pin=ESP32-WROOM-32D-11
+Added Pin To Net: NetName=NetESP32-WROOM-32D_11 Pin=Sim Vcc,D9-2
+Added Net: Name=NetESP32-WROOM-32D_11
+Added Pin To Net: NetName=NetESP32-WROOM-32D_15 Pin=ESP32-WROOM-32D-15
+Added Pin To Net: NetName=NetESP32-WROOM-32D_15 Pin=MPU6050-4
+Added Net: Name=NetESP32-WROOM-32D_15
+Added Pin To Net: NetName=NetESP32-WROOM-32D_27 Pin=ESP32-WROOM-32D-27
+Added Pin To Net: NetName=NetESP32-WROOM-32D_27 Pin=Sim TX,RX,GND-2
+Added Net: Name=NetESP32-WROOM-32D_27
+Added Pin To Net: NetName=NetESP32-WROOM-32D_28 Pin=ESP32-WROOM-32D-28
+Added Pin To Net: NetName=NetESP32-WROOM-32D_28 Pin=Sim TX,RX,GND-1
+Added Net: Name=NetESP32-WROOM-32D_28
+Added Pin To Net: NetName=NetESP32-WROOM-32D_29 Pin=ESP32-WROOM-32D-29
+Added Pin To Net: NetName=NetESP32-WROOM-32D_29 Pin=SD-1
+Added Net: Name=NetESP32-WROOM-32D_29
+Added Pin To Net: NetName=NetESP32-WROOM-32D_30 Pin=ESP32-WROOM-32D-30
+Added Pin To Net: NetName=NetESP32-WROOM-32D_30 Pin=SD-2
+Added Net: Name=NetESP32-WROOM-32D_30
+Added Pin To Net: NetName=NetESP32-WROOM-32D_31 Pin=ESP32-WROOM-32D-31
+Added Pin To Net: NetName=NetESP32-WROOM-32D_31 Pin=SD-4
+Added Net: Name=NetESP32-WROOM-32D_31
+Added Pin To Net: NetName=NetESP32-WROOM-32D_33 Pin=ESP32-WROOM-32D-33
+Added Pin To Net: NetName=NetESP32-WROOM-32D_33 Pin=MPU6050-1
+Added Net: Name=NetESP32-WROOM-32D_33
+Added Pin To Net: NetName=NetESP32-WROOM-32D_36 Pin=ESP32-WROOM-32D-36
+Added Pin To Net: NetName=NetESP32-WROOM-32D_36 Pin=MPU6050-2
+Added Net: Name=NetESP32-WROOM-32D_36
+Added Pin To Net: NetName=NetESP32-WROOM-32D_37 Pin=ESP32-WROOM-32D-37
+Added Pin To Net: NetName=NetESP32-WROOM-32D_37 Pin=SD-3
+Added Net: Name=NetESP32-WROOM-32D_37
+Added Pin To Net: NetName=NetESP32-WROOM-32D_38 Pin=ESP32-WROOM-32D-38
+Added Pin To Net: NetName=NetESP32-WROOM-32D_38 Pin=SD-6
+Added Net: Name=NetESP32-WROOM-32D_38
+Added Pin To Net: NetName=RX Pin=CP2102-3
+Added Pin To Net: NetName=RX Pin=ESP32-WROOM-32D-34
+Added Net: Name=RX
+Added Pin To Net: NetName=TX Pin=CP2102-2
+Added Pin To Net: NetName=TX Pin=ESP32-WROOM-32D-35
+Added Net: Name=TX
+Added Class: Name=project_sem_1
+Added Rule: Name=Schematic Supply Nets

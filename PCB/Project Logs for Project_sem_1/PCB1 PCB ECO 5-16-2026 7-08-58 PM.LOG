@@ -1,0 +1,7 @@
+Added Pin To Net: NetName=GND Pin=Buzzer-3
+Added Pin To Net: NetName=GND Pin=C3-+
+Added Pin To Net: NetName=GND Pin=C4-+
+Added Pin To Net: NetName=GND Pin=CP2102-5
+Added Pin To Net: NetName=GND Pin=SD-6
+Added Pin To Net: NetName=GND Pin=Sim TX,RX,GND-3
+Added Rule: Name=Schematic Supply Nets

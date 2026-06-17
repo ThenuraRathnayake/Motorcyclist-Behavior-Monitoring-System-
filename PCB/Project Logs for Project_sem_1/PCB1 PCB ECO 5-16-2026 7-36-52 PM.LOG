@@ -1,0 +1,4 @@
+Added Component: Designator=R?(MY_(0.25w)_0207_10)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Res-AS"; VariantName = "[No Variations]"
+Add component (AddParameter): Name = "Value"; Value = "1K"; VariantName = "[No Variations]"
+Added Member To Class: ClassName=project_sem_1 Member=Component R? 1K

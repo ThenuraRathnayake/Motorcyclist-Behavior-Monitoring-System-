@@ -1,0 +1,6 @@
+Change Component Footprint: Designator=P? Old Footprint=MY_MSTBA4 New Footprint=My_CN3
+Change Component Comment : Designator=P? Old Comment=Header 4 New Comment=Header 3
+Change component parameters: Designator = "P?" ("P?"); Footprint = "MY_MSTBA4"; UniqueID = "\WXLERMHN" ("\WXLERMHN")
+Change component parameters (AddParameter): Name = "ASiD Part Number"; Value = "Header 3-AS"; VariantName = "[No Variations]"
+Added Component: Designator=J?(PHOE-1729128-2_V)
+Add Class Member: Failed to add class member : Component J? 1729128

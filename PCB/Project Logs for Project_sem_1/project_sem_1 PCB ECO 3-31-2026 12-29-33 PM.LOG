@@ -1,0 +1,5 @@
+Removed Pin From Net: NetName=GND Pin=J2-2
+Removed Member From Class: ClassName=project_sem_1 Member=J2
+Added Pin To Net: NetName=SD card Pin=C3--
+Added Pin To Net: NetName=SD card Pin=SIM 808-4
+Change Net Name : Old Net Name=SD card New Net Name=5V

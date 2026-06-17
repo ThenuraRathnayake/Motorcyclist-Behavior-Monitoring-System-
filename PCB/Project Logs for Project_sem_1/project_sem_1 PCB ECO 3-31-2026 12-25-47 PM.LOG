@@ -1,0 +1,7 @@
+Change Component Footprint: Designator=SIM 808 Old Footprint=My_1X04 New Footprint=My_1X05
+Change Component Comment : Designator=SIM 808 Old Comment= New Comment=Header 5
+Change component parameters: Designator = "SIM 808" ("SIM 808"); Footprint = "My_1X04"; UniqueID = "\NLNSGOZC" ("\NLNSGOZC")
+Change component parameters (AddParameter): Name = "ASiD Part Number"; Value = "Header 5-AS"; VariantName = "[No Variations]"
+Added Pin To Net: NetName=NetESP32-WROOM-32D_11 Pin=ESP32-WROOM-32D-11
+Added Pin To Net: NetName=NetESP32-WROOM-32D_11 Pin=SIM 808-5
+Added Net: Name=NetESP32-WROOM-32D_11

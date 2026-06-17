@@ -1,0 +1,15 @@
+Removed Pin From Net: NetName=NetESP32-WROOM-32D_28 Pin=SIM 808-1
+Removed Pin From Net: NetName=NetESP32-WROOM-32D_27 Pin=SIM 808-2
+Removed Pin From Net: NetName=NetC3_+ Pin=SIM 808-3
+Removed Pin From Net: NetName=5V Pin=SIM 808-4
+Removed Pin From Net: NetName=NetESP32-WROOM-32D_11 Pin=SIM 808-5
+Removed Member From Class: ClassName=project_sem_1 Member=SIM 808
+Change Component Designator: OldDesignator=P? NewDesignator=P1
+Added Component: Designator=P2(My_CN2)
+Add component (AddParameter): Name = "ASiD Part Number"; Value = "Header 2-AS"; VariantName = "[No Variations]"
+Added Pin To Net: NetName=NetESP32-WROOM-32D_28 Pin=P1-1
+Added Pin To Net: NetName=NetESP32-WROOM-32D_27 Pin=P1-2
+Added Pin To Net: NetName=NetC3_+ Pin=P1-3
+Added Pin To Net: NetName=5V Pin=P2-1
+Added Pin To Net: NetName=NetESP32-WROOM-32D_11 Pin=P2-2
+Added Member To Class: ClassName=project_sem_1 Member=Component P2 Header 2
