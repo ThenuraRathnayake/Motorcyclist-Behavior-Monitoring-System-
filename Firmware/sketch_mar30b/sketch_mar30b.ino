@@ -2,6 +2,7 @@
 #include <MPU6050.h>
 #include <SPI.h>
 #include <SD.h>
+#include <Preferences.h>
 
 #include <WiFi.h>
 #include <TelnetStream.h>
@@ -10,6 +11,7 @@ const char *ssid = "Thenura";
 const char *password = "thenura09876k";
 
 MPU6050 mpu;
+Preferences prefs;
 
 // SIM808 UART
 #define sim808 Serial2
@@ -24,6 +26,9 @@ MPU6050 mpu;
 #define LED_NETWORK 4
 
 #define EARTH_RADIUS 6371.0  // km
+
+const int MAX_CALIBRATION_ATTEMPTS = 5;
+const float MIN_FORWARD_MAGNITUDE = 1.5;  // tune by watching logged signal-strength values
 
 // MPU variables
 
@@ -47,13 +52,70 @@ float maxSpeed = 0;
 int harshAccelCount = 0;
 int harshBrakeCount = 0;
 int harshCornerCount = 0;
+int harshManeuverCount = 0;  // abrupt roll-rate spike (swerve/evasive maneuver)
 
 // Overspeed tracking
 unsigned long overspeedStart = 0;
 
+// ===== Non-blocking task scheduling =====
+unsigned long lastMpuSample = 0;
+const unsigned long MPU_SAMPLE_INTERVAL = 20;  // ~50 Hz accel sampling
+
+unsigned long lastGpsPoll = 0;
+const unsigned long GPS_POLL_INTERVAL = 2000;  // poll GPS every 2s
+
+unsigned long lastFirebaseSend = 0;
+const unsigned long FIREBASE_SEND_INTERVAL = 30000;  // push to Firebase every 30s
+
+unsigned long lastNetworkCheck = 0;
+const unsigned long NETWORK_CHECK_INTERVAL = 5000;  // check network reg every 5s
+
+unsigned long lastBearerCheck = 0;
+const unsigned long BEARER_CHECK_INTERVAL = 15000;  // check/reconnect bearer every 15s
+
+// Edge-detection state for harsh-event counting (avoid double-counting
+// a single sustained event across many high-rate samples)
+bool wasHarshAccel = false;
+bool wasHarshBrake = false;
+bool wasHarshCorner = false;
+bool wasHarshManeuver = false;
+
+// ===== Cornering detection tuning (gyro-based, lean-invariant) =====
+// Assumes default MPU6050 init ranges: accel +-2g (16384 LSB/g),
+// gyro +-250 deg/s (131 LSB per deg/s). Change these if you ever call
+// setFullScaleGyroRange()/setFullScaleAccelRange() with different values.
+const float GYRO_SENSITIVITY_LSB_PER_DPS = 131.0;
+const float EARTH_GRAVITY_MPS2 = 9.81;
+const float HARSH_CORNER_G_THRESHOLD = 0.4;        // tune from real ride logs
+const float HARSH_ROLL_RATE_DPS_THRESHOLD = 70.0;  // tune from real ride logs  
+
+bool sdWorking = true;
+
+bool networkRegistered = false;
+bool bearerConnected = false;
+
+unsigned long lastTelnetCheck = 0;
+const unsigned long TELNET_CHECK_INTERVAL = 100;
+
 // ------------------- FUNCTION -------------------
-void extractGPS(String data) {
+
+template<typename T>
+void print(const T &data) {
+  Serial.print(data);
+  TelnetStream.print(data);
+}
+
+template<typename T>
+void println(const T &data) {
   Serial.println(data);
+  TelnetStream.println(data);
+}
+
+// NOTE: assumes GPS speed (CGNSINF) is in km/h. Verify against your
+// module's actual output before trusting the cornering numbers below.
+
+void extractGPS(String data) {
+  println(data);
   int commas[10];
   int index = 0;
 
@@ -69,8 +131,7 @@ void extractGPS(String data) {
   }
 
   if (index < 7) {
-    Serial.println("GPS parse error");
-    TelnetStream.println("GPS parse error");
+    println("GPS parse error");
     return;
   }
   if (data.substring(commas[2] + 1, commas[3]) != "1") {
@@ -118,9 +179,79 @@ void crossProduct(float ax, float ay, float az,
   cz = ax * by - ay * bx;
 }
 
+bool sendAT(const String &command, unsigned long timeout = 5000) {
+  while (sim808.available()) sim808.read();  // Clear old responses
+
+  sim808.println(command);
+
+  unsigned long start = millis();
+  String response = "";
+
+  while (millis() - start < timeout) {
+    while (sim808.available()) {
+      char c = sim808.read();
+      response += c;
+
+      if (response.indexOf("OK") != -1) {
+        return true;
+      }
+
+      if (response.indexOf("ERROR") != -1) {
+        println(response);
+        return false;
+      }
+    }
+  }
+  println(response);
+
+  return false;  // Timeout
+}
+
+// ------------------- CALIBRATION PERSISTENCE -------------------
+bool loadCalibration() {
+  prefs.begin("calib", true);  // read-only
+  bool valid = prefs.getBool("valid", false);
+
+  if (valid) {
+    upX = prefs.getFloat("upX", 0);
+    upY = prefs.getFloat("upY", 0);
+    upZ = prefs.getFloat("upZ", 0);
+
+    forwardX = prefs.getFloat("fwX", 0);
+    forwardY = prefs.getFloat("fwY", 0);
+    forwardZ = prefs.getFloat("fwZ", 0);
+
+    leftX = prefs.getFloat("leX", 0);
+    leftY = prefs.getFloat("leY", 0);
+    leftZ = prefs.getFloat("leZ", 0);
+  }
+
+  prefs.end();
+  return valid;
+}
+
+void saveCalibration() {
+  prefs.begin("calib", false);  // read-write
+
+  prefs.putBool("valid", true);
+
+  prefs.putFloat("upX", upX);
+  prefs.putFloat("upY", upY);
+  prefs.putFloat("upZ", upZ);
+
+  prefs.putFloat("fwX", forwardX);
+  prefs.putFloat("fwY", forwardY);
+  prefs.putFloat("fwZ", forwardZ);
+
+  prefs.putFloat("leX", leftX);
+  prefs.putFloat("leY", leftY);
+  prefs.putFloat("leZ", leftZ);
+
+  prefs.end();
+}
+
 void calibrateOrientation() {
-  Serial.println("Calibrating...");
-  TelnetStream.println("Calibrating...");
+  println("Calibrating...");
 
   //--------------------------
   // Step 1 : Gravity
@@ -146,16 +277,14 @@ void calibrateOrientation() {
 
   normalize(upX, upY, upZ);
 
-  Serial.println("Gravity calibrated");
-  TelnetStream.println("Gravity calibrated");
+  println("Gravity calibrated");
 
   //--------------------------
   // Step 2 : Wait for movement
   //--------------------------
 
   while (speed < 5) {
-    Serial.println(speed);
-    TelnetStream.println(speed);
+    println(speed);
     sim808.println("AT+CGNSINF");
     delay(1000);
 
@@ -179,48 +308,73 @@ void calibrateOrientation() {
     }
   }
 
-  Serial.println("Vehicle moving");
-  TelnetStream.println("Vehicle moving");
+  println("Vehicle moving");
 
   //--------------------------
-  // Step 3 : Collect 10 seconds
+  // Step 3 : Collect a confident forward vector (retry if signal too weak)
   //--------------------------
 
-  unsigned long start = millis();
+  float bestFx = 0, bestFy = 0, bestFz = 0, bestMag = 0;
+  bool forwardFound = false;
 
-  float fx = 0, fy = 0, fz = 0;
+  for (int attempt = 0; attempt < MAX_CALIBRATION_ATTEMPTS && !forwardFound; attempt++) {
+    unsigned long start = millis();
+    float fx = 0, fy = 0, fz = 0;
 
-  while (millis() - start < 10000) {
-    int16_t ax, ay, az;
+    while (millis() - start < 10000) {
+      int16_t ax, ay, az;
 
-    mpu.getAcceleration(&ax, &ay, &az);
+      mpu.getAcceleration(&ax, &ay, &az);
 
-    float x = ax / 16384.0;
-    float y = ay / 16384.0;
-    float z = az / 16384.0;
+      float x = ax / 16384.0;
+      float y = ay / 16384.0;
+      float z = az / 16384.0;
 
-    // Remove gravity
-    float dot = x * upX + y * upY + z * upZ;
+      // Remove gravity
+      float dot = x * upX + y * upY + z * upZ;
 
-    x -= dot * upX;
-    y -= dot * upY;
-    z -= dot * upZ;
+      x -= dot * upX;
+      y -= dot * upY;
+      z -= dot * upZ;
 
-    float mag = sqrt(x * x + y * y + z * z);
+      float mag = sqrt(x * x + y * y + z * z);
 
-    if (mag > 0.15)  // Ignore tiny vibrations
-    {
-      fx += x;
-      fy += y;
-      fz += z;
+      if (mag > 0.15)  // Ignore tiny vibrations
+      {
+        fx += x;
+        fy += y;
+        fz += z;
+      }
+
+      delay(20);
     }
 
-    delay(20);
+    float sumMag = sqrt(fx * fx + fy * fy + fz * fz);
+
+    print("Calibration signal strength: ");
+    println(sumMag);
+
+    if (sumMag > bestMag) {
+      bestFx = fx;
+      bestFy = fy;
+      bestFz = fz;
+      bestMag = sumMag;
+    }
+
+    if (sumMag > MIN_FORWARD_MAGNITUDE) {
+      forwardFound = true;
+    } else {
+      println("Weak signal - accelerate firmly in a straight line, retrying...");
+    }
   }
 
-  forwardX = fx;
-  forwardY = fy;
-  forwardZ = fz;
+  if (!forwardFound) {
+    println("Max attempts reached - using best available signal");
+  }
+
+  forwardX = bestFx;
+  forwardY = bestFy;
+  forwardZ = bestFz;
 
   normalize(forwardX, forwardY, forwardZ);
 
@@ -232,95 +386,96 @@ void calibrateOrientation() {
 
   calibrated = true;
 
-  Serial.println("Orientation calibrated.");
-  TelnetStream.println("Orientation calibrated");
+  saveCalibration();
+
+  println("Orientation calibrated.");
 }
 
-String netStatus = "";
-
 void checkNetwork() {
-
   sim808.println("AT+CREG?");
   delay(500);
 
-  netStatus = "";
-
+  String netStatus = "";
   while (sim808.available()) {
-    char c = sim808.read();
-    netStatus += c;
+    netStatus += (char)sim808.read();
   }
-
-  // ===== STATUS LOGIC =====
 
   if (netStatus.indexOf(",1") != -1 || netStatus.indexOf(",5") != -1) {
-    // REGISTERED
+    networkRegistered = true;
     digitalWrite(LED_NETWORK, HIGH);
-  }
-
-  else if (netStatus.indexOf(",2") != -1) {
-    // SEARCHING
-    digitalWrite(LED_NETWORK, millis() % 1000 < 500);  // blink
-  }
-
-  else {
-    // NO NETWORK
+  } else if (netStatus.indexOf(",2") != -1) {
+    networkRegistered = false;
+    digitalWrite(LED_NETWORK, millis() % 1000 < 500);
+  } else {
+    networkRegistered = false;
     digitalWrite(LED_NETWORK, LOW);
   }
 }
 
-bool sendAT(const String &command, unsigned long timeout = 5000) {
-  while (sim808.available()) sim808.read();  // Clear old responses
-
-  sim808.println(command);
-
-  unsigned long start = millis();
-  String response = "";
-
-  while (millis() - start < timeout) {
-    while (sim808.available()) {
-      char c = sim808.read();
-      response += c;
-
-      if (response.indexOf("OK") != -1) {
-        return true;
-      }
-
-      if (response.indexOf("ERROR") != -1) {
-        return false;
-      }
-    }
+void checkBearer() {
+  if (!networkRegistered) {
+    bearerConnected = false;
+    return;
   }
 
-  return false;  // Timeout
+  sim808.println("AT+SAPBR=2,1");
+  delay(500);
+
+  String resp = "";
+  while (sim808.available()) {
+    resp += (char)sim808.read();
+  }
+
+  if (resp.indexOf("+SAPBR: 1,1") != -1) {
+    bearerConnected = true;
+    println("Bearer OK");
+  } else {
+    bearerConnected = false;
+    println("Bearer down, reconnecting GPRS...");
+
+    sendAT("AT+SAPBR=0,1", 3000);  // close cleanly first
+    connectGPRS();
+
+    // confirm reconnect
+    sim808.println("AT+SAPBR=2,1");
+    delay(500);
+    resp = "";
+    while (sim808.available()) resp += (char)sim808.read();
+    bearerConnected = resp.indexOf("+SAPBR: 1,1") != -1;
+
+    if (bearerConnected) {
+      println("GPRS reconnected");
+    } else {
+      println("GPRS reconnect failed - will retry next cycle");
+    }
+  }
 }
 
 void connectGPRS() {
-  Serial.println("Connecting to GPRS...");
-  TelnetStream.println("Connecting to GPRS...");
+  println("Connecting to GPRS...");
 
   if (!sendAT("AT")) {
-    Serial.println("Modem not responding!");
+    println("Modem not responding!");
     return;
   }
 
   if (!sendAT("AT+SAPBR=3,1,\"CONTYPE\",\"GPRS\"")) {
-    Serial.println("Failed to set connection type.");
+    println("Failed to set connection type.");
     return;
   }
 
   if (!sendAT("AT+SAPBR=3,1,\"APN\",\"dialogbb\"")) {
-    Serial.println("Failed to set APN.");
+    println("Failed to set APN.");
     return;
   }
 
   if (!sendAT("AT+SAPBR=1,1", 10000))  // Opening bearer can take longer
   {
-    Serial.println("Failed to open GPRS bearer.");
+    println("Failed to open GPRS bearer.");
     return;
   }
 
-  Serial.println("GPRS Connected");
-  TelnetStream.println("GPRS Connected");
+  println("GPRS Connected");
 }
 
 void saveToSD() {
@@ -334,17 +489,15 @@ void saveToSD() {
     file.println(speed);
     file.close();
 
-    Serial.println("Saved to SD");
-    TelnetStream.println("Saved to SD");
+    println("Saved to SD");
   } else {
-    Serial.println("SD Write Failed");
-    TelnetStream.println("SD Write Failed");
+    println("SD Write Failed");
   }
 }
 
 void sendToFirebase() {
 
-  String url = "https://script.google.com/macros/s/AKfycbxVyVCk54-maCbua9YbL6zHV6x8-r52ou1tzGsx_NcLeXGVET2NNm7b22rsRv0EFg4m/exec";
+  String url = "https://script.google.com/macros/s/AKfycbwsLaPe3B8S3suEkjrbiZMxzs_Gru4jRU8oQTTu4-HE3fiW-RKC32ZA_RncKjwmwK8g/exec";
 
   // Calculate overspeed time safely
   unsigned long overspeedTime = 0;
@@ -352,21 +505,23 @@ void sendToFirebase() {
     overspeedTime = (millis() - overspeedStart) / 1000;
   }
 
-  int driverScore = 100 - (harshAccelCount * 2) - (harshBrakeCount * 2) - (harshCornerCount * 2) - (overspeedTime / 10);
+  int driverScore = 100 - (harshAccelCount * 2) - (harshBrakeCount * 2) - (harshCornerCount * 2) - (harshManeuverCount * 3) - (overspeedTime / 10);
+  driverScore = max(0, min(100, driverScore));
 
   // Build URL
   url += "?lat=" + latitude;
   url += "&lon=" + longitude;
-  url += "&overspeedTime=" + String(speed);
+  url += "&overspeedTime=" + String(overspeedTime);
   url += "&harshAccel=" + String(harshAccelCount);
   url += "&harshBrake=" + String(harshBrakeCount);
   url += "&harshCorner=" + String(harshCornerCount);
+  url += "&harshManeuver=" + String(harshManeuverCount);
+  url += "&speed=" + String(speed);
   url += "&totalDistance=" + String(totalDistance);
   url += "&maxSpeed=" + String(maxSpeed);
   url += "&driverScore=" + String(driverScore);
 
-  Serial.println("Sending to Firebase...");
-  TelnetStream.println("Sending to Firebase...");
+  println("Sending to Firebase...");
 
   sim808.println("AT+HTTPINIT");
   sim808.println("AT+HTTPSSL=1");
@@ -390,146 +545,95 @@ void sendToFirebase() {
   sim808.println("AT+HTTPTERM");
 }
 
-// ------------------- SETUP -------------------
-void setup() {
-  // Connect to Wi-Fi
-  WiFi.begin(ssid, password);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-  }
+// ------------------- HIGH-RATE MOTION SAMPLING -------------------
+void sampleMotion() {
+  int16_t rax, ray, raz, rgx, rgy, rgz;
+  mpu.getMotion6(&rax, &ray, &raz, &rgx, &rgy, &rgz);
 
-  // Start Telnet server
-  TelnetStream.begin(2323);
-  TelnetStream.println("Telnet server started!");
-  Serial.begin(115200);
-  Serial.println("Telnet server started!");
-  TelnetStream.println("Telnet server started!");
-  // MPU6050
-  Wire.begin(21, 22);
-  mpu.initialize();
+  // ---- Forward acceleration / braking (accelerometer, body frame) ----
+  // Pitch contamination from gravity is small for normal riding, so a
+  // direct projection works fine here (unlike the lateral/roll axis).
+  float ax = rax / 16384.0;
+  float ay = ray / 16384.0;
+  float az = raz / 16384.0;
 
-  if (!mpu.testConnection()) {
-    Serial.println("MPU6050 connection failed!");
-    TelnetStream.println("MPU6050 connection failed!");
-  } else {
-    Serial.println("MPU6050 connected!");
-    TelnetStream.println("MPU6050 connected!");
-  }
+  float forward = ax * forwardX + ay * forwardY + az * forwardZ;
 
-  // Pins
-  pinMode(BUZZER, OUTPUT);
-  pinMode(LED_STATUS, OUTPUT);
-  pinMode(LED_NETWORK, OUTPUT);
-  pinMode(SIM808_PWRKEY, OUTPUT);
+  bool accelNow = forward > 1.0;
+  bool brakeNow = forward < -1.0;
 
-  digitalWrite(LED_STATUS, HIGH);
+  if (accelNow && !wasHarshAccel) harshAccelCount++;
+  if (brakeNow && !wasHarshBrake) harshBrakeCount++;
 
-  // --------- HW-589 POWER ON SEQUENCE ---------
-  digitalWrite(SIM808_PWRKEY, LOW);  // Ensure it starts low
-  delay(100);
+  wasHarshAccel = accelNow;
+  wasHarshBrake = brakeNow;
 
-  Serial.println("HW-589: Triggering Power via D9...");
-  TelnetStream.println("HW-589: Triggering Power via D9...");
-  digitalWrite(SIM808_PWRKEY, HIGH);  // Pulse HIGH to "press" the power key
-  delay(2000);                        // Hold for 2 seconds
-  digitalWrite(SIM808_PWRKEY, LOW);   // Release (Return to LOW)
+  // ---- Cornering (gyro yaw rate x speed) ----
+  // Lateral accelerometer reading is NOT used here: on a leaning vehicle,
+  // gravity leaks into the body-frame lateral axis as lean angle changes,
+  // even during smooth, controlled cornering. Yaw rate is unaffected by
+  // lean, so a_lateral = v * yawRate gives a clean cornering-force estimate.
+  float gxDps = rgx / GYRO_SENSITIVITY_LSB_PER_DPS;
+  float gyDps = rgy / GYRO_SENSITIVITY_LSB_PER_DPS;
+  float gzDps = rgz / GYRO_SENSITIVITY_LSB_PER_DPS;
 
-  Serial.println("Waiting for SIM808 boot...");
-  TelnetStream.println("Waiting for SIM808 boot...");
-  delay(5000);  // Essential: Give the module time to stabilize/find network
-  // SIM808
-  sim808.begin(9600, SERIAL_8N1, 16, 17);
-  delay(2000);
+  float yawRateDps = gxDps * upX + gyDps * upY + gzDps * upZ;                  // rotation about vertical axis
+  float rollRateDps = gxDps * forwardX + gyDps * forwardY + gzDps * forwardZ;  // rotation about forward axis (lean rate)
 
-  // Turn ON GPS
-  sim808.println("AT+CGNSPWR=1");
-  delay(2000);
+  float yawRateRps = yawRateDps * PI / 180.0;
+  float speedMps = speed / 3.6;  // assumes GPS speed is km/h - verify!
 
-  connectGPRS();
+  float lateralGs = (speedMps * yawRateRps) / EARTH_GRAVITY_MPS2;
 
-  // SD Card
-  if (!SD.begin(SD_CS)) {
-    Serial.println("SD Card Failed!");
-    TelnetStream.println("SD Card Failed!");
-    return;
-  }
+  bool cornerNow = fabs(lateralGs) > HARSH_CORNER_G_THRESHOLD;
+  bool maneuverNow = fabs(rollRateDps) > HARSH_ROLL_RATE_DPS_THRESHOLD && speed > 5;
 
-  Serial.println("SD Card Ready");
-  TelnetStream.println("SD Card Ready");
-  calibrateOrientation();
+  if (cornerNow && !wasHarshCorner) harshCornerCount++;
+  if (maneuverNow && !wasHarshManeuver) harshManeuverCount++;
 
-  Serial.println("System Initialized");
-  TelnetStream.println("System Initialized");
+  wasHarshCorner = cornerNow;
+  wasHarshManeuver = maneuverNow;
 }
 
-// ------------------- LOOP -------------------
-void loop() {
-  int16_t ax, ay, az;
-  mpu.getAcceleration(&ax, &ay, &az);
-  float forward =
-    ax * forwardX + ay * forwardY + az * forwardZ;
-
-  float lateral =
-    ax * leftX + ay * leftY + az * leftZ;
-
-  if (forward > 1.0)
-    harshAccelCount++;
-
-  if (forward < -1.0)
-    harshBrakeCount++;
-
-  if (fabs(lateral) > 0.45 && speed > 20)
-    harshCornerCount++;
-
-  // ===== GPS =====
+// ------------------- GPS POLL -------------------
+void pollGPS() {
   sim808.println("AT+CGNSINF");
-  delay(1000);
 
   gpsData = "";
-
   unsigned long start = millis();
 
   while (millis() - start < 1000) {
     while (sim808.available()) {
       char c = sim808.read();
-
       if (gpsData.length() < 200) {  // prevent overflow
         gpsData += c;
       }
     }
+    if (gpsData.indexOf("OK\r\n") != -1) break;  // exit early once reply is complete
   }
 
-  // Extract values
   if (gpsData.indexOf("+CGNSINF: 1,1") != -1) {
     extractGPS(gpsData);
 
-    //Serial.print("Lat: ");
-    TelnetStream.print("Lat: ");
-    Serial.println(latitude);
-    TelnetStream.println(latitude);
+    print("Lat: ");
+    println(latitude);
 
-    //Serial.print("Lon: ");
-    TelnetStream.print("Lon: ");
-    Serial.println(longitude);
-    TelnetStream.println(longitude);
+    print("Lon: ");
+    println(longitude);
 
-    //Serial.print("Speed: ");
-    TelnetStream.print("Speed: ");
-    Serial.println(speed);
-    TelnetStream.println(speed);
+    print("Speed: ");
+    println(speed);
 
-    // Ignore invalid speed
     if (speed < 0) speed = 0;
 
     // ===== Overspeed Logic =====
-    if (speed > 70) {
+    if (speed > 25) {
       if (overspeedStart == 0) {
         overspeedStart = millis();
       }
 
-      if (millis() - overspeedStart > 180000) {  // 3 min
-        Serial.println("⚠ Overspeed Warning!");
-        TelnetStream.println("⚠ Overspeed Warning!");
+      if (millis() - overspeedStart > 50000) {  // 3 min
+        println("Overspeed Warning!");
         digitalWrite(BUZZER, HIGH);
       }
     } else {
@@ -549,9 +653,7 @@ void loop() {
       if (!firstFix) {
         if (speed > 5) {
           float d = distanceBetween(lastLat, lastLon, lat, lon);
-
-          // Ignore impossible jumps (>1 km between consecutive fixes)
-          if (d < 1)
+          if (d < 1)  // ignore impossible jumps (>1 km between consecutive fixes)
             totalDistance += d;
         }
       } else {
@@ -563,33 +665,175 @@ void loop() {
     }
 
     // Save locally
-    saveToSD();
-
-    sendToFirebase();
+    if (sdWorking) {
+      saveToSD();
+    }
 
   } else {
-    Serial.println("Waiting for Sat Lock...");
-    TelnetStream.println("Waiting for Sat Lock...");
+    println("Waiting for Sat Lock...");
   }
 
-  checkNetwork();
-
   // ===== STATUS PRINT =====
-  //Serial.print("Harsh Accel Count: ");
-  TelnetStream.print("Harsh Accel Count: ");
-  Serial.println(harshAccelCount);
-  TelnetStream.println(harshAccelCount);
+  print("Harsh Accel Count: ");
+  println(harshAccelCount);
 
-  //Serial.print("Harsh Brake Count: ");
-  TelnetStream.print("Harsh Brake Count: ");
-  Serial.println(harshBrakeCount);
-  TelnetStream.println(harshBrakeCount);
+  print("Harsh Brake Count: ");
+  println(harshBrakeCount);
 
-  TelnetStream.print("Harsh connering Count: ");
-  TelnetStream.println(harshCornerCount);
+  print("Harsh Cornering Count: ");
+  println(harshCornerCount);
 
-  Serial.println("------------------------");
-  TelnetStream.println("------------------------");
+  print("Harsh Maneuver Count: ");
+  println(harshManeuverCount);
 
-  delay(1000);
+  println("------------------------");
+}
+
+void handleTelnet() {
+  if (TelnetStream.available()) {
+    String cmd = TelnetStream.readStringUntil('\n');
+    cmd.trim();  // strips \r and whitespace — important for Termius
+
+    if (cmd == "recal") {
+      println("Clearing saved calibration...");
+
+      prefs.begin("calib", false);
+      prefs.clear();
+      prefs.end();
+
+      calibrated = false;
+      forwardX = 0;
+      forwardY = 0;
+      forwardZ = 0;
+      leftX = 0;
+      leftY = 0;
+      leftZ = 0;
+      upX = 0;
+      upY = 0;
+      upZ = 0;
+
+      println("Starting recalibration...");
+
+      calibrateOrientation();
+    } else if (cmd.length() > 0) {
+      println("Unknown command: " + cmd);
+    }
+  }
+}
+
+// ------------------- SETUP -------------------
+void setup() {
+  // Connect to Wi-Fi
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
+
+  // Start Telnet server
+  TelnetStream.begin(2323);
+  Serial.begin(115200);
+  println("Telnet server started!");
+  // MPU6050
+  Wire.begin(21, 22);
+  mpu.initialize();
+
+  if (!mpu.testConnection()) {
+    println("MPU6050 connection failed!");
+  } else {
+    println("MPU6050 connected!");
+  }
+
+  // Pins
+  pinMode(BUZZER, OUTPUT);
+  pinMode(LED_STATUS, OUTPUT);
+  pinMode(LED_NETWORK, OUTPUT);
+  pinMode(SIM808_PWRKEY, OUTPUT);
+
+  digitalWrite(LED_STATUS, HIGH);
+
+  // --------- HW-589 POWER ON SEQUENCE ---------
+  digitalWrite(SIM808_PWRKEY, LOW);  // Ensure it starts low
+  delay(100);
+
+  println("HW-589: Triggering Power via D9...");
+  digitalWrite(SIM808_PWRKEY, HIGH);  // Pulse HIGH to "press" the power key
+  delay(2000);                        // Hold for 2 seconds
+  digitalWrite(SIM808_PWRKEY, LOW);   // Release (Return to LOW)
+
+  // with this:
+  println("Waiting for SIM808 boot...");
+  unsigned long bootStart = millis();
+  while (!sendAT("AT", 1000)) {
+    if (millis() - bootStart > 30000) {
+      println("SIM808 boot timeout!");
+      break;
+    }
+    delay(500);
+  }
+  println("SIM808 ready");
+
+  sim808.begin(9600, SERIAL_8N1, 16, 17);
+  delay(2000);
+
+  // Turn ON GPS
+  sim808.println("AT+CGNSPWR=1");
+  delay(2000);
+
+  connectGPRS();
+  bearerConnected = true;  // assume success; checkBearer() corrects if not
+
+  // SD Card
+  if (!SD.begin(SD_CS)) {
+    println("SD Card Failed!");
+    sdWorking = false;
+  } else {
+    println("SD Card Ready");
+  }
+
+  if (loadCalibration()) {
+    calibrated = true;
+    println("Loaded saved calibration from flash");
+  } else {
+    calibrateOrientation();
+  }
+
+  println("System Initialized");
+}
+
+// ------------------- LOOP -------------------
+void loop() {
+  unsigned long now = millis();
+
+  // ---- High-rate accel sampling (harsh event detection) ----
+  if (now - lastMpuSample >= MPU_SAMPLE_INTERVAL) {
+    lastMpuSample = now;
+    sampleMotion();
+  }
+
+  // ---- GPS poll + distance/overspeed/SD logging ----
+  if (now - lastGpsPoll >= GPS_POLL_INTERVAL) {
+    lastGpsPoll = now;
+    pollGPS();
+  }
+
+  if (now - lastBearerCheck >= BEARER_CHECK_INTERVAL) {
+    lastBearerCheck = now;
+    checkBearer();
+  }
+  // ---- Network registration LED ----
+  if (now - lastNetworkCheck >= NETWORK_CHECK_INTERVAL) {
+    lastNetworkCheck = now;
+    checkNetwork();
+  }
+
+  // ---- Firebase upload (rate-limited, independent of GPS poll rate) ----
+  if (now - lastFirebaseSend >= FIREBASE_SEND_INTERVAL && networkRegistered && bearerConnected) {
+    lastFirebaseSend = now;
+    sendToFirebase();
+  }
+
+  if (now - lastTelnetCheck >= TELNET_CHECK_INTERVAL) {
+    lastTelnetCheck = now;
+    handleTelnet();
+  }
 }

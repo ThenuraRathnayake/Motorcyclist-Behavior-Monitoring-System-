@@ -325,7 +325,7 @@
             document.getElementById("accel").innerText = latest.harshAccel || 0;
             document.getElementById("brake").innerText = latest.harshBrake || 0;
             document.getElementById("corner").innerText = latest.harshCorner || 0;
-            document.getElementById("distance").innerText = (latest.totalDistance || 0) + " m";
+            document.getElementById("distance").innerText = (latest.totalDistance || 0) + " km";
             document.getElementById("maxSpeed").innerText = latest.maxSpeed || 0;
             document.getElementById("score").innerText = latest.driverScore || 0;
           }
@@ -335,14 +335,14 @@
           const speeds = [];
 
           entries.forEach(entry => {
-            if (entry.timestamp && entry.overspeedTime !== undefined) {
+            if (entry.timestamp && entry.speed !== undefined) {
               const time = new Date(entry.timestamp);
               const label = time.getHours() + ":" + 
                             String(time.getMinutes()).padStart(2, '0') + ":" + 
                             String(time.getSeconds()).padStart(2, '0');
 
               labels.push(label);
-              speeds.push(entry.overspeedTime);
+              speeds.push(entry.speed);
             }
           });
 
