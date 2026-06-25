@@ -29,6 +29,27 @@
         border-radius: 10px;
         box-shadow: 0px 10px 30px rgba(22, 28, 45, 0.05);
       }
+      /* Style for the custom Map Reorient Control button */
+      .leaflet-control-reorient {
+        background-color: #fff;
+        border: none;
+        border-radius: 4px;
+        box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+        width: 34px;
+        height: 34px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px; /* Slightly adjusted for better icon readability */
+        color: #333;
+        transition: background-color 0.2s, color 0.2s;
+      }
+
+      .leaflet-control-reorient:hover {
+        background-color: #4A6CF7;
+        color: #fff;
+      }
     </style>
   </head>
   <body>
@@ -48,7 +69,7 @@
       <nav class="sidebar-nav">
         <ul>
           <li class="nav-item">
-            <a href="index.html">
+            <a href="index.html" class="active">
              <span class="icon">
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M8.74999 18.3333C12.2376 18.3333 15.1364 15.8128 15.7244 12.4941C15.8448 11.8143 15.2737 11.25 14.5833 11.25H9.99999C9.30966 11.25 8.74999 10.6903 8.74999 10V5.41666C8.74999 4.7263 8.18563 4.15512 7.50586 4.27556C4.18711 4.86357 1.66666 7.76243 1.66666 11.25C1.66666 15.162 4.83797 18.3333 8.74999 18.3333Z" />
@@ -199,7 +220,7 @@
             </div>
             <div class="col-xl-3 col-lg-4 col-sm-6">
               <div class="icon-card mb-30">
-                <div class="icon warning"><i class="lni lni-reload"></i></div>
+                <div class="icon warning"><i class="lni lni-vector"></i></div>
                 <div class="content">
                   <h6 class="mb-10">Harsh Maneuver</h6>
                   <h3 id="maneuver" class="text-bold mb-10">0</h3>
@@ -269,6 +290,35 @@
         maxZoom: 19,
         attribution: '© OpenStreetMap contributors'
       }).addTo(map);
+      // 1.5. CREATE CUSTOM REORIENT BUTTON CONTROL
+L.Control.Reorient = L.Control.extend({
+  onAdd: function(map) {
+    // Create a container div for the button
+    const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+    
+    // Create the button element
+    const button = L.DomUtil.create('button', 'leaflet-control-reorient', container);
+    button.innerHTML = '<i class="lni lni-map-marker"></i>'; // Target emoji (or use an icon like <i class="lni lni-target"></i>)
+    button.title = "Reorient to Rider";
+
+    // Handle button click
+    L.DomEvent.on(button, 'click', function(e) {
+      L.DomEvent.stopPropagation(e);
+      L.DomEvent.preventDefault(e);
+      
+      if (latestLatLng) {
+        map.setView(latestLatLng, 15); // Smoothly fly or snap back to location
+      } else {
+        alert("No GPS data received yet!");
+      }
+    });
+
+    return container;
+  }
+});
+
+// Instantiate and add the control to the top-right corner of the map
+map.addControl(new L.Control.Reorient({ position: 'bottomright' }));
 
       // Create a persistent moving pin marker
       const riderMarker = L.marker([0, 0]).addTo(map);
@@ -307,6 +357,8 @@
       const db = firebase.database();
       const ref = db.ref("data");
 
+      let latestLatLng = null;
+
       ref.on("value", (snapshot) => {
         const d = snapshot.val();
         console.log("Data updated:", d);
@@ -325,6 +377,7 @@
             // Update Map Target Position dynamically
             if(currentLat !== 0 && currentLon !== 0) {
               const newLatLng = new L.LatLng(currentLat, currentLon);
+              latestLatLng = new L.LatLng(currentLat, currentLon);
               riderMarker.setLatLng(newLatLng);
               map.setView(newLatLng, 15); // Adjust auto-zoom index level here if necessary
             }
