@@ -197,6 +197,15 @@
                 </div>
               </div>
             </div>
+            <div class="col-xl-3 col-lg-4 col-sm-6">
+              <div class="icon-card mb-30">
+                <div class="icon warning"><i class="lni lni-reload"></i></div>
+                <div class="content">
+                  <h6 class="mb-10">Harsh Maneuver</h6>
+                  <h3 id="maneuver" class="text-bold mb-10">0</h3>
+                </div>
+              </div>
+            </div>
 
           </div>
 
@@ -325,6 +334,7 @@
             document.getElementById("accel").innerText = latest.harshAccel || 0;
             document.getElementById("brake").innerText = latest.harshBrake || 0;
             document.getElementById("corner").innerText = latest.harshCorner || 0;
+            document.getElementById("maneuver").innerText = latest.harshManeuver || 0;
             document.getElementById("distance").innerText = (latest.totalDistance || 0) + " km";
             document.getElementById("maxSpeed").innerText = latest.maxSpeed || 0;
             document.getElementById("score").innerText = latest.driverScore || 0;

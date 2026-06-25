@@ -56,6 +56,7 @@ int harshManeuverCount = 0;  // abrupt roll-rate spike (swerve/evasive maneuver)
 
 // Overspeed tracking
 unsigned long overspeedStart = 0;
+unsigned long overspeedTime = 0;
 
 // ===== Non-blocking task scheduling =====
 unsigned long lastMpuSample = 0;
@@ -86,8 +87,10 @@ bool wasHarshManeuver = false;
 // setFullScaleGyroRange()/setFullScaleAccelRange() with different values.
 const float GYRO_SENSITIVITY_LSB_PER_DPS = 131.0;
 const float EARTH_GRAVITY_MPS2 = 9.81;
-const float HARSH_CORNER_G_THRESHOLD = 0.4;        // tune from real ride logs
-const float HARSH_ROLL_RATE_DPS_THRESHOLD = 70.0;  // tune from real ride logs  
+float HARSH_CORNER_G_THRESHOLD = 0.25;       // tune from real ride logs
+float HARSH_ROLL_RATE_DPS_THRESHOLD = 50.0;  // tune from real ride logs
+float HARSH_ACCEL_THRESHOLD = 0.3;
+float HARSH_BRAKE_THRESHOLD = 0.4;
 
 bool sdWorking = true;
 
@@ -205,6 +208,24 @@ bool sendAT(const String &command, unsigned long timeout = 5000) {
   println(response);
 
   return false;  // Timeout
+}
+
+void saveThresholds() {
+  prefs.begin("thresh", false);
+  prefs.putFloat("corner", HARSH_CORNER_G_THRESHOLD);
+  prefs.putFloat("roll", HARSH_ROLL_RATE_DPS_THRESHOLD);
+  prefs.putFloat("accel", HARSH_ACCEL_THRESHOLD);
+  prefs.putFloat("brake", HARSH_BRAKE_THRESHOLD);
+  prefs.end();
+}
+
+void loadThresholds() {
+  prefs.begin("thresh", true);
+  HARSH_CORNER_G_THRESHOLD = prefs.getFloat("corner", 0.4);
+  HARSH_ROLL_RATE_DPS_THRESHOLD = prefs.getFloat("roll", 70.0);
+  HARSH_ACCEL_THRESHOLD = prefs.getFloat("accel", 1.0);
+  HARSH_BRAKE_THRESHOLD = prefs.getFloat("brake", 1.0);
+  prefs.end();
 }
 
 // ------------------- CALIBRATION PERSISTENCE -------------------
@@ -499,13 +520,7 @@ void sendToFirebase() {
 
   String url = "https://script.google.com/macros/s/AKfycbwsLaPe3B8S3suEkjrbiZMxzs_Gru4jRU8oQTTu4-HE3fiW-RKC32ZA_RncKjwmwK8g/exec";
 
-  // Calculate overspeed time safely
-  unsigned long overspeedTime = 0;
-  if (overspeedStart != 0) {
-    overspeedTime = (millis() - overspeedStart) / 1000;
-  }
-
-  int driverScore = 100 - (harshAccelCount * 2) - (harshBrakeCount * 2) - (harshCornerCount * 2) - (harshManeuverCount * 3) - (overspeedTime / 10);
+  int driverScore = 100 - (harshAccelCount * 2) - (harshBrakeCount * 2) - (harshCornerCount * 2) - (harshManeuverCount * 3) - (int)(overspeedTime / 10);
   driverScore = max(0, min(100, driverScore));
 
   // Build URL
@@ -559,8 +574,8 @@ void sampleMotion() {
 
   float forward = ax * forwardX + ay * forwardY + az * forwardZ;
 
-  bool accelNow = forward > 1.0;
-  bool brakeNow = forward < -1.0;
+  bool accelNow = forward > HARSH_ACCEL_THRESHOLD;
+  bool brakeNow = forward < -HARSH_BRAKE_THRESHOLD;
 
   if (accelNow && !wasHarshAccel) harshAccelCount++;
   if (brakeNow && !wasHarshBrake) harshBrakeCount++;
@@ -627,68 +642,71 @@ void pollGPS() {
     if (speed < 0) speed = 0;
 
     // ===== Overspeed Logic =====
-    if (speed > 25) {
+    if (speed > 20) {
+      println("overspeeding!!!!!!!!!!!!!!!!");
       if (overspeedStart == 0) {
         overspeedStart = millis();
       }
 
-      if (millis() - overspeedStart > 50000) {  // 3 min
+      if (millis() - overspeedStart > 2000) {  // 3 min
         println("Overspeed Warning!");
-        digitalWrite(BUZZER, HIGH);
-      }
-    } else {
-      overspeedStart = 0;
-      digitalWrite(BUZZER, LOW);
-    }
-
-    if (speed > maxSpeed) {
-      maxSpeed = speed;
-    }
-
-    // distance calculation
-    if (latitude.length() > 0 && longitude.length() > 0) {
-      float lat = latitude.toFloat();
-      float lon = longitude.toFloat();
-
-      if (!firstFix) {
-        if (speed > 5) {
-          float d = distanceBetween(lastLat, lastLon, lat, lon);
-          if (d < 1)  // ignore impossible jumps (>1 km between consecutive fixes)
-            totalDistance += d;
-        }
-      } else {
-        firstFix = false;
-      }
-
-      lastLat = lat;
-      lastLon = lon;
-    }
-
-    // Save locally
-    if (sdWorking) {
-      saveToSD();
-    }
+        digitalWrite(BUZZER, LOW);
 
   } else {
-    println("Waiting for Sat Lock...");
+    if (overspeedStart != 0) {
+      overspeedTime += (millis() - overspeedStart) / 1000;
+      overspeedStart = 0;
+    }
+    digitalWrite(BUZZER, HIGH);
+  }
+  if (speed > maxSpeed) {
+    maxSpeed = speed;
   }
 
-  // ===== STATUS PRINT =====
-  print("Harsh Accel Count: ");
-  println(harshAccelCount);
+  // distance calculation
+  if (latitude.length() > 0 && longitude.length() > 0) {
+    float lat = latitude.toFloat();
+    float lon = longitude.toFloat();
 
-  print("Harsh Brake Count: ");
-  println(harshBrakeCount);
+    if (!firstFix) {
+      if (speed > 5) {
+        float d = distanceBetween(lastLat, lastLon, lat, lon);
+        if (d < 1)  // ignore impossible jumps (>1 km between consecutive fixes)
+          totalDistance += d;
+      }
+    } else {
+      firstFix = false;
+    }
 
-  print("Harsh Cornering Count: ");
-  println(harshCornerCount);
+    lastLat = lat;
+    lastLon = lon;
+  }
 
-  print("Harsh Maneuver Count: ");
-  println(harshManeuverCount);
-
-  println("------------------------");
+  // Save locally
+  if (sdWorking) {
+    saveToSD();
+  }
+}}
+else {
+  println("Waiting for Sat Lock...");
 }
 
+// ===== STATUS PRINT =====
+print("Harsh Accel Count: ");
+println(harshAccelCount);
+
+print("Harsh Brake Count: ");
+println(harshBrakeCount);
+
+print("Harsh Cornering Count: ");
+println(harshCornerCount);
+
+print("Harsh Maneuver Count: ");
+println(harshManeuverCount);
+
+println("------------------------");
+}
+  
 void handleTelnet() {
   if (TelnetStream.available()) {
     String cmd = TelnetStream.readStringUntil('\n');
@@ -715,12 +733,170 @@ void handleTelnet() {
       println("Starting recalibration...");
 
       calibrateOrientation();
+    } else if (cmd == "vectors") {
+      if (!calibrated) {
+        println("Not calibrated yet");
+      } else {
+        float upMag = sqrt(upX * upX + upY * upY + upZ * upZ);
+        float fwMag = sqrt(forwardX * forwardX + forwardY * forwardY + forwardZ * forwardZ);
+        float leMag = sqrt(leftX * leftX + leftY * leftY + leftZ * leftZ);
+
+        float upFwDot = upX * forwardX + upY * forwardY + upZ * forwardZ;
+        float upLeDot = upX * leftX + upY * leftY + upZ * leftZ;
+        float fwLeDot = forwardX * leftX + forwardY * leftY + forwardZ * leftZ;
+
+        println("=== Calibration Vectors ===");
+        print("up:      ");
+        print(upX);
+        print(", ");
+        print(upY);
+        print(", ");
+        println(upZ);
+        print("forward: ");
+        print(forwardX);
+        print(", ");
+        print(forwardY);
+        print(", ");
+        println(forwardZ);
+        print("left:    ");
+        print(leftX);
+        print(", ");
+        print(leftY);
+        print(", ");
+        println(leftZ);
+
+        println("=== Sanity Checks ===");
+        print("up magnitude (should be ~1.0):      ");
+        println(upMag);
+        print("forward magnitude (should be ~1.0): ");
+        println(fwMag);
+        print("left magnitude (should be ~1.0):    ");
+        println(leMag);
+        print("up·forward (should be ~0.0):        ");
+        println(upFwDot);
+        print("up·left (should be ~0.0):           ");
+        println(upLeDot);
+        print("forward·left (should be ~0.0):      ");
+        println(fwLeDot);
+        println("===========================");
+      }
+
+    } else if (cmd == "directions") {
+      if (!calibrated) {
+        println("Not calibrated yet");
+      } else {
+        // Take a short average to reduce noise
+        float sx = 0, sy = 0, sz = 0;
+        for (int i = 0; i < 50; i++) {
+          int16_t ax, ay, az;
+          mpu.getAcceleration(&ax, &ay, &az);
+          sx += ax / 16384.0;
+          sy += ay / 16384.0;
+          sz += az / 16384.0;
+          delay(10);
+        }
+        sx /= 50;
+        sy /= 50;
+        sz /= 50;
+
+        float gravUp = sx * upX + sy * upY + sz * upZ;
+        float gravForward = sx * forwardX + sy * forwardY + sz * forwardZ;
+        float gravLeft = sx * leftX + sy * leftY + sz * leftZ;
+
+        println("=== Direction Check (hold bike still, upright) ===");
+        print("Up axis gravity projection (should be ~+1.0): ");
+        println(gravUp);
+        print("Forward axis gravity (should be ~0.0):        ");
+        println(gravForward);
+        print("Left axis gravity (should be ~0.0):           ");
+        println(gravLeft);
+        println("==================================================");
+        println("Now lean bike RIGHT and type 'lean'");
+      }
+
+    } else if (cmd == "lean") {
+      if (!calibrated) {
+        println("Not calibrated yet");
+      } else {
+        float sx = 0, sy = 0, sz = 0;
+        for (int i = 0; i < 50; i++) {
+          int16_t ax, ay, az;
+          mpu.getAcceleration(&ax, &ay, &az);
+          sx += ax / 16384.0;
+          sy += ay / 16384.0;
+          sz += az / 16384.0;
+          delay(10);
+        }
+        sx /= 50;
+        sy /= 50;
+        sz /= 50;
+
+        float gravLeft = sx * leftX + sy * leftY + sz * leftZ;
+
+        println("=== Lean Check (bike leaned RIGHT) ===");
+        print("Left axis gravity (should be NEGATIVE when leaning right): ");
+        println(gravLeft);
+
+        if (gravLeft < -0.1)
+          println("LEFT axis direction: CORRECT");
+        else if (gravLeft > 0.1)
+          println("LEFT axis direction: FLIPPED - negate leftX/Y/Z after calibration");
+        else
+          println("Lean more to get a clear reading");
+
+        println("======================================");
+      }
+    } else if (cmd.startsWith("set ")) {
+      // format: "set corner 0.35" / "set roll 65" / "set accel 0.9" / "set brake 0.9"
+      String args = cmd.substring(4);
+      int spaceIdx = args.indexOf(' ');
+
+      if (spaceIdx == -1) {
+        println("Usage: set <corner|roll|accel|brake> <value>");
+      } else {
+        String param = args.substring(0, spaceIdx);
+        float value = args.substring(spaceIdx + 1).toFloat();
+
+        if (param == "corner") {
+          HARSH_CORNER_G_THRESHOLD = value;
+          print("corner threshold set to: ");
+          println(value);
+        } else if (param == "roll") {
+          HARSH_ROLL_RATE_DPS_THRESHOLD = value;
+          print("roll threshold set to: ");
+          println(value);
+        } else if (param == "accel") {
+          HARSH_ACCEL_THRESHOLD = value;
+          print("accel threshold set to: ");
+          println(value);
+        } else if (param == "brake") {
+          HARSH_BRAKE_THRESHOLD = value;
+          print("brake threshold set to: ");
+          println(value);
+        } else {
+          println("Unknown param. Use: corner / roll / accel / brake");
+        }
+
+        saveThresholds();
+        println("Saved to flash");
+      }
+
+    } else if (cmd == "thresholds") {
+      println("=== Current Thresholds ===");
+      print("corner: ");
+      println(HARSH_CORNER_G_THRESHOLD);
+      print("roll:   ");
+      println(HARSH_ROLL_RATE_DPS_THRESHOLD);
+      print("accel:  ");
+      println(HARSH_ACCEL_THRESHOLD);
+      print("brake:  ");
+      println(HARSH_BRAKE_THRESHOLD);
+      println("=========================");
     } else if (cmd.length() > 0) {
       println("Unknown command: " + cmd);
     }
   }
 }
-
 // ------------------- SETUP -------------------
 void setup() {
   // Connect to Wi-Fi
@@ -745,6 +921,8 @@ void setup() {
 
   // Pins
   pinMode(BUZZER, OUTPUT);
+  digitalWrite(BUZZER, HIGH);
+
   pinMode(LED_STATUS, OUTPUT);
   pinMode(LED_NETWORK, OUTPUT);
   pinMode(SIM808_PWRKEY, OUTPUT);
@@ -760,7 +938,9 @@ void setup() {
   delay(2000);                        // Hold for 2 seconds
   digitalWrite(SIM808_PWRKEY, LOW);   // Release (Return to LOW)
 
-  // with this:
+  sim808.begin(9600, SERIAL_8N1, 16, 17);
+  delay(2000);
+
   println("Waiting for SIM808 boot...");
   unsigned long bootStart = millis();
   while (!sendAT("AT", 1000)) {
@@ -772,8 +952,7 @@ void setup() {
   }
   println("SIM808 ready");
 
-  sim808.begin(9600, SERIAL_8N1, 16, 17);
-  delay(2000);
+
 
   // Turn ON GPS
   sim808.println("AT+CGNSPWR=1");
@@ -796,6 +975,8 @@ void setup() {
   } else {
     calibrateOrientation();
   }
+
+  loadThresholds();
 
   println("System Initialized");
 }
