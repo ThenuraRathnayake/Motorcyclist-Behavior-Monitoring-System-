@@ -81,6 +81,14 @@ bool wasHarshBrake = false;
 bool wasHarshCorner = false;
 bool wasHarshManeuver = false;
 
+// 15-second cooldown timers — prevents re-counting the same event type
+// within 15s of the last count (filters MPU6050 noise/ringing artifacts)
+unsigned long lastHarshAccelTime = 0;
+unsigned long lastHarshBrakeTime = 0;
+unsigned long lastHarshCornerTime = 0;
+unsigned long lastHarshManeuverTime = 0;
+const unsigned long EVENT_COOLDOWN_MS = 15000;
+
 // ===== Cornering detection tuning (gyro-based, lean-invariant) =====
 // Assumes default MPU6050 init ranges: accel +-2g (16384 LSB/g),
 // gyro +-250 deg/s (131 LSB per deg/s). Change these if you ever call
@@ -500,14 +508,37 @@ void connectGPRS() {
 }
 
 void saveToSD() {
-  File file = SD.open("/data.txt", FILE_APPEND);
+  // Write CSV header if file doesn't exist yet
+  if (!SD.exists("/data.csv")) {
+    File hdr = SD.open("/data.csv", FILE_WRITE);
+    if (hdr) {
+      hdr.println("lat,lon,speed,harshAccel,harshBrake,harshCorner,harshManeuver,overspeedTime,totalDistance,maxSpeed");
+      hdr.close();
+    }
+  }
+
+  File file = SD.open("/data.csv", FILE_APPEND);
 
   if (file) {
     file.print(latitude);
     file.print(",");
     file.print(longitude);
     file.print(",");
-    file.println(speed);
+    file.print(speed);
+    file.print(",");
+    file.print(harshAccelCount);
+    file.print(",");
+    file.print(harshBrakeCount);
+    file.print(",");
+    file.print(harshCornerCount);
+    file.print(",");
+    file.print(harshManeuverCount);
+    file.print(",");
+    file.print(overspeedTime);
+    file.print(",");
+    file.print(totalDistance, 4);
+    file.print(",");
+    file.println(maxSpeed);
     file.close();
 
     println("Saved to SD");
@@ -520,7 +551,26 @@ void sendToFirebase() {
 
   String url = "https://script.google.com/macros/s/AKfycbwsLaPe3B8S3suEkjrbiZMxzs_Gru4jRU8oQTTu4-HE3fiW-RKC32ZA_RncKjwmwK8g/exec";
 
-  int driverScore = 100 - (harshAccelCount * 2) - (harshBrakeCount * 2) - (harshCornerCount * 2) - (harshManeuverCount * 3) - (int)(overspeedTime / 10);
+  // ===== Distance-normalised driver score =====
+  // Uses events-per-km so short trips aren't unfairly penalised vs long ones.
+  // Floor distance at 0.5 km to avoid division-by-zero and score inflation
+  // on very short test runs.
+  float dist = max(totalDistance, 0.5f);
+
+  // Weighted event rate (events per km), higher weight = more dangerous
+  float eventRate = ((harshAccelCount * 1.0f) + (harshBrakeCount * 1.5f) + (harshCornerCount * 1.5f) + (harshManeuverCount * 2.0f)) / dist;
+
+  // Overspeed penalty: % of trip time spent overspeeding
+  // Estimate trip time from distance and average speed (rough approximation)
+  float avgSpeedKmh = max(speed, 1.0f);
+  float estimatedTripTimeSec = (dist / avgSpeedKmh) * 3600.0f;
+  float overspeedFraction = (float)overspeedTime / max(estimatedTripTimeSec, 1.0f);
+  float overspeedPenalty = overspeedFraction * 30.0f;  // up to 30 points for sustained speeding
+
+  // Event rate penalty: 10 points per event/km (tune after real ride data)
+  float eventPenalty = eventRate * 10.0f;
+
+  int driverScore = (int)(100.0f - eventPenalty - overspeedPenalty);
   driverScore = max(0, min(100, driverScore));
 
   // Build URL
@@ -577,8 +627,16 @@ void sampleMotion() {
   bool accelNow = forward > HARSH_ACCEL_THRESHOLD;
   bool brakeNow = forward < -HARSH_BRAKE_THRESHOLD;
 
-  if (accelNow && !wasHarshAccel) harshAccelCount++;
-  if (brakeNow && !wasHarshBrake) harshBrakeCount++;
+  unsigned long now = millis();
+
+  if (accelNow && !wasHarshAccel && (now - lastHarshAccelTime >= EVENT_COOLDOWN_MS)) {
+    harshAccelCount++;
+    lastHarshAccelTime = now;
+  }
+  if (brakeNow && !wasHarshBrake && (now - lastHarshBrakeTime >= EVENT_COOLDOWN_MS)) {
+    harshBrakeCount++;
+    lastHarshBrakeTime = now;
+  }
 
   wasHarshAccel = accelNow;
   wasHarshBrake = brakeNow;
@@ -603,8 +661,14 @@ void sampleMotion() {
   bool cornerNow = fabs(lateralGs) > HARSH_CORNER_G_THRESHOLD;
   bool maneuverNow = fabs(rollRateDps) > HARSH_ROLL_RATE_DPS_THRESHOLD && speed > 5;
 
-  if (cornerNow && !wasHarshCorner) harshCornerCount++;
-  if (maneuverNow && !wasHarshManeuver) harshManeuverCount++;
+  if (cornerNow && !wasHarshCorner && (now - lastHarshCornerTime >= EVENT_COOLDOWN_MS)) {
+    harshCornerCount++;
+    lastHarshCornerTime = now;
+  }
+  if (maneuverNow && !wasHarshManeuver && (now - lastHarshManeuverTime >= EVENT_COOLDOWN_MS)) {
+    harshManeuverCount++;
+    lastHarshManeuverTime = now;
+  }
 
   wasHarshCorner = cornerNow;
   wasHarshManeuver = maneuverNow;
@@ -647,66 +711,66 @@ void pollGPS() {
       if (overspeedStart == 0) {
         overspeedStart = millis();
       }
-
-      if (millis() - overspeedStart > 2000) {  // 3 min
+      if (millis() - overspeedStart > 2000) {
         println("Overspeed Warning!");
         digitalWrite(BUZZER, LOW);
-
-  } else {
-    if (overspeedStart != 0) {
-      overspeedTime += (millis() - overspeedStart) / 1000;
-      overspeedStart = 0;
-    }
-    digitalWrite(BUZZER, HIGH);
-  }
-  if (speed > maxSpeed) {
-    maxSpeed = speed;
-  }
-
-  // distance calculation
-  if (latitude.length() > 0 && longitude.length() > 0) {
-    float lat = latitude.toFloat();
-    float lon = longitude.toFloat();
-
-    if (!firstFix) {
-      if (speed > 5) {
-        float d = distanceBetween(lastLat, lastLon, lat, lon);
-        if (d < 1)  // ignore impossible jumps (>1 km between consecutive fixes)
-          totalDistance += d;
       }
     } else {
-      firstFix = false;
+      if (overspeedStart != 0) {
+        overspeedTime += (millis() - overspeedStart) / 1000;
+        overspeedStart = 0;
+      }
+      digitalWrite(BUZZER, HIGH);
     }
 
-    lastLat = lat;
-    lastLon = lon;
+    if (speed > maxSpeed) {
+      maxSpeed = speed;
+    }
+
+    // distance calculation
+    if (latitude.length() > 0 && longitude.length() > 0) {
+      float lat = latitude.toFloat();
+      float lon = longitude.toFloat();
+
+      if (!firstFix) {
+        if (speed > 5) {
+          float d = distanceBetween(lastLat, lastLon, lat, lon);
+          if (d < 1)  // ignore impossible jumps (>1 km between consecutive fixes)
+            totalDistance += d;
+        }
+      } else {
+        firstFix = false;
+      }
+
+      lastLat = lat;
+      lastLon = lon;
+    }
+
+    // Save locally
+    if (sdWorking) {
+      saveToSD();
+    }
+
+  } else {
+    println("Waiting for Sat Lock...");
   }
 
-  // Save locally
-  if (sdWorking) {
-    saveToSD();
-  }
-}}
-else {
-  println("Waiting for Sat Lock...");
+  // ===== STATUS PRINT =====
+  print("Harsh Accel Count: ");
+  println(harshAccelCount);
+
+  print("Harsh Brake Count: ");
+  println(harshBrakeCount);
+
+  print("Harsh Cornering Count: ");
+  println(harshCornerCount);
+
+  print("Harsh Maneuver Count: ");
+  println(harshManeuverCount);
+
+  println("------------------------");
 }
 
-// ===== STATUS PRINT =====
-print("Harsh Accel Count: ");
-println(harshAccelCount);
-
-print("Harsh Brake Count: ");
-println(harshBrakeCount);
-
-print("Harsh Cornering Count: ");
-println(harshCornerCount);
-
-print("Harsh Maneuver Count: ");
-println(harshManeuverCount);
-
-println("------------------------");
-}
-  
 void handleTelnet() {
   if (TelnetStream.available()) {
     String cmd = TelnetStream.readStringUntil('\n');
