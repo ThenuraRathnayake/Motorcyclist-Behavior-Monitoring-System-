@@ -48,6 +48,8 @@ float lastLon = 0;
 bool firstFix = true;
 float maxSpeed = 0;
 
+float lateralGs=0;
+
 // Event counters
 int harshAccelCount = 0;
 int harshBrakeCount = 0;
@@ -88,6 +90,8 @@ unsigned long lastHarshBrakeTime = 0;
 unsigned long lastHarshCornerTime = 0;
 unsigned long lastHarshManeuverTime = 0;
 const unsigned long EVENT_COOLDOWN_MS = 15000;
+const unsigned long CORNER_EVENT_COOLDOWN_MS = 5000;
+
 
 // ===== Cornering detection tuning (gyro-based, lean-invariant) =====
 // Assumes default MPU6050 init ranges: accel +-2g (16384 LSB/g),
@@ -656,16 +660,16 @@ void sampleMotion() {
   float yawRateRps = yawRateDps * PI / 180.0;
   float speedMps = speed / 3.6;  // assumes GPS speed is km/h - verify!
 
-  float lateralGs = (speedMps * yawRateRps) / EARTH_GRAVITY_MPS2;
+  lateralGs = (speedMps * yawRateRps) / EARTH_GRAVITY_MPS2;
 
   bool cornerNow = fabs(lateralGs) > HARSH_CORNER_G_THRESHOLD;
   bool maneuverNow = fabs(rollRateDps) > HARSH_ROLL_RATE_DPS_THRESHOLD && speed > 5;
 
-  if (cornerNow && !wasHarshCorner && (now - lastHarshCornerTime >= EVENT_COOLDOWN_MS)) {
+  if (cornerNow && !wasHarshCorner && (now - lastHarshCornerTime >= CORNER_EVENT_COOLDOWN_MS)) {
     harshCornerCount++;
     lastHarshCornerTime = now;
   }
-  if (maneuverNow && !wasHarshManeuver && (now - lastHarshManeuverTime >= EVENT_COOLDOWN_MS)) {
+  if (maneuverNow && !wasHarshManeuver && (now - lastHarshManeuverTime >= CORNER_EVENT_COOLDOWN_MS)) {
     harshManeuverCount++;
     lastHarshManeuverTime = now;
   }
@@ -702,6 +706,9 @@ void pollGPS() {
 
     print("Speed: ");
     println(speed);
+
+    print("lateralGs: ");
+    println(lateralGs);
 
     if (speed < 0) speed = 0;
 
@@ -956,6 +963,74 @@ void handleTelnet() {
       print("brake:  ");
       println(HARSH_BRAKE_THRESHOLD);
       println("=========================");
+
+    } else if (cmd == "corner") {
+      println("Streaming corner data - type any key to stop");
+      while (!TelnetStream.available()) {
+        int16_t rax, ray, raz, rgx, rgy, rgz;
+        mpu.getMotion6(&rax, &ray, &raz, &rgx, &rgy, &rgz);
+
+        float gxDps = rgx / GYRO_SENSITIVITY_LSB_PER_DPS;
+        float gyDps = rgy / GYRO_SENSITIVITY_LSB_PER_DPS;
+        float gzDps = rgz / GYRO_SENSITIVITY_LSB_PER_DPS;
+
+        float yawRateDps = gxDps * upX + gyDps * upY + gzDps * upZ;
+        float rollRateDps = gxDps * forwardX + gyDps * forwardY + gzDps * forwardZ;
+        float yawRateRps = yawRateDps * PI / 180.0;
+        float speedMps = speed / 3.6;
+        float lateralGs = (speedMps * yawRateRps) / EARTH_GRAVITY_MPS2;
+
+        print("spd:");
+        print(speed);
+        print(" yaw:");
+        print(yawRateDps);
+        print(" roll:");
+        print(rollRateDps);
+        print(" latG:");
+        println(lateralGs);
+        delay(200);
+      }
+      TelnetStream.read();
+    } else if (cmd == "roll") {
+      println("Streaming roll rate - type any key to stop");
+      while (!TelnetStream.available()) {
+        int16_t rax, ray, raz, rgx, rgy, rgz;
+        mpu.getMotion6(&rax, &ray, &raz, &rgx, &rgy, &rgz);
+
+        float gxDps = rgx / GYRO_SENSITIVITY_LSB_PER_DPS;
+        float gyDps = rgy / GYRO_SENSITIVITY_LSB_PER_DPS;
+        float gzDps = rgz / GYRO_SENSITIVITY_LSB_PER_DPS;
+
+        float rollRateDps = gxDps * forwardX + gyDps * forwardY + gzDps * forwardZ;
+
+        print("rollRate: ");
+        println(fabs(rollRateDps));
+        delay(100);
+      }
+      TelnetStream.read();
+    } else if (cmd == "gyroraw") {
+      println("Streaming raw gyro - type any key to stop");
+      while (!TelnetStream.available()) {
+        int16_t rax, ray, raz, rgx, rgy, rgz;
+        mpu.getMotion6(&rax, &ray, &raz, &rgx, &rgy, &rgz);
+
+        float gxDps = rgx / GYRO_SENSITIVITY_LSB_PER_DPS;
+        float gyDps = rgy / GYRO_SENSITIVITY_LSB_PER_DPS;
+        float gzDps = rgz / GYRO_SENSITIVITY_LSB_PER_DPS;
+
+        float yawRateDps = gxDps * upX + gyDps * upY + gzDps * upZ;
+
+        print("gx:");
+        print(gxDps);
+        print(" gy:");
+        print(gyDps);
+        print(" gz:");
+        print(gzDps);
+        print(" yaw:");
+        println(yawRateDps);
+        delay(100);
+      }
+      TelnetStream.read();
     } else if (cmd.length() > 0) {
       println("Unknown command: " + cmd);
     }
@@ -976,6 +1051,7 @@ void setup() {
   // MPU6050
   Wire.begin(21, 22);
   mpu.initialize();
+  println(mpu.getFullScaleGyroRange());
 
   if (!mpu.testConnection()) {
     println("MPU6050 connection failed!");
