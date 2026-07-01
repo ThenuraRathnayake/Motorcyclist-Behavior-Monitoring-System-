@@ -34,32 +34,172 @@
       }
 
       /* PRINT RULES: Customizing layout specifically for downloaded PDF file prints */
+      /* ==========================================================================
+         PROFESSIONAL PDF PRINT LAYOUT
+         ========================================================================== */
+      /* ==========================================================================
+         PROFESSIONAL PDF PRINT LAYOUT (WITH CANVAS OVERFLOW FIXES)
+         ========================================================================== */
       @media print {
+        /* Configure Page Margins and Canvas Bounds */
+        @page {
+          size: A4 portrait;
+          margin: 15mm 15mm 20mm 15mm;
+        }
+        
         body {
           background-color: #ffffff !important;
-          color: #000000 !important;
+          color: #0f172a !important;
+          font-family: 'Inter', system-ui, sans-serif !important;
+          -webkit-print-color-adjust: exact !important; 
+          print-color-adjust: exact !important;
         }
+
+        /* Purely Hide Web Interface Elements */
         .sidebar-nav-wrapper,
         .header,
         .report-controls,
         .overlay,
         #preloader,
         .btn,
+        .title-wrapper, 
         footer {
-          display: none !important; /* Hide navigation and filtering inputs from output PDF */
+          display: none !important;
         }
+
+        /* Reset Layout Wrapper for Full Width Canvas */
         .main-wrapper {
           margin-left: 0 !important;
           padding: 0 !important;
           width: 100% !important;
         }
+
+        /* FORCE GRID SYMMETRY: Keeps charts and tables side-by-side on A4 paper */
+        #printReportArea .row {
+          display: flex !important;
+          flex-direction: row !important;
+          flex-wrap: nowrap !important;
+          gap: 20px !important;
+          width: 100% !important;
+        }
+        
+        #printReportArea .col-lg-6 {
+          width: 50% !important;
+          flex: 0 0 50% !important;
+          max-width: 50% !important;
+        }
+
+        /* Polished Executive Document Cards */
         .card-style {
+          background: #ffffff !important;
           box-shadow: none !important;
-          border: 1px solid #eaeaea !important;
-          padding: 15px !important;
-          page-break-inside: avoid;
+          border: 1px solid #e2e8f0 !important;
+          border-left: 4px solid #4A6CF7 !important; 
+          padding: 20px !important;
+          border-radius: 8px !important;
+          page-break-inside: avoid !important; 
+          margin-bottom: 20px !important; /* Adds professional spacing between stacked cards */
+        }
+
+        /* CRITICAL FIX: Forces Chart.js canvases to stay inside print boundaries */
+        #printReportArea .chart-container {
+          width: 100% !important;
+          max-width: 250px !important; /* Locks charts into the printable safe-zone of a 50% A4 column */
+          margin: 0 auto !important;    /* Centers the charts within the card */
+        }
+
+        #printReportArea canvas {
+          width: 100% !important;
+          max-width: 100% !important;
+          height: auto !important;
+        }
+
+        /* Clean High-Contrast Typography */
+        h6.text-medium {
+          color: #1e293b !important;
+          font-size: 14px !important;
+          font-weight: 700 !important;
+          text-transform: uppercase !important;
+          letter-spacing: 0.5px !important;
+          border-bottom: 1px solid #f1f5f9 !important;
+          padding-bottom: 8px !important;
+          margin-bottom: 12px !important;
+        }
+
+        /* Clean Data Table Layout */
+        .table {
+          width: 100% !important;
+          border-collapse: collapse !important;
+        }
+
+        .table th {
+          background-color: #f8fafc !important;
+          color: #475569 !important;
+          font-size: 11px !important;
+          text-transform: uppercase !important;
+          letter-spacing: 0.5px !important;
+          padding: 8px 10px !important;
+          border-bottom: 2px solid #e2e8f0 !important;
+        }
+
+        .table td {
+          padding: 10px !important;
+          font-size: 12px !important;
+          border-bottom: 1px solid #f1f5f9 !important;
+          color: #334155 !important;
+        }
+
+        .table tr:nth-child(even) td {
+          background-color: #f8fafc !important; 
         }
       }
+      .navbar-logo {
+  padding: 24px 20px !important; 
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07); /* Subtle separator line */
+  text-align: left;
+}
+
+.navbar-logo a {
+  display: flex;
+  flex-direction: row; /* Aligns icon and text horizontally side-by-side */
+  align-items: center;
+  gap: 12px;           /* Clean spacing between icon and text */
+  text-decoration: none;
+  width: 100%;
+}
+
+.navbar-logo img {
+  width: 168px;         /* Uniform corporate icon sizing */
+  height: 120px;
+  object-fit: cover;   /* Focuses directly on the central lightning graphic */
+  border-radius: 8px;  /* Smoothly rounded icon corners */
+    background: #f1f5f9; /* Subtle background for contrast */
+
+}
+
+.navbar-logo .brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.navbar-logo .brand-text h3 {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+}
+
+.navbar-logo .brand-text span {
+  color: #798BFF;      /* Highlighting subtitle accent color */
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
     </style>
   </head>
   <body>
@@ -72,8 +212,7 @@
     <aside class="sidebar-nav-wrapper">
       <div class="navbar-logo">
         <a href="index.html">
-          <img src="assets/images/logo/logo.svg" alt="logo" />
-           <h3>VOLTVVISIONS</h3>
+          <img src="assets/images/logo/2.png" alt="Volt Vision logo showing a stylized blue and orange lightning bolt above blue Volt Vision text" />
         </a>
       </div>
       <nav class="sidebar-nav">
@@ -143,7 +282,7 @@
             <div class="col-12 d-flex flex-wrap align-items-end justify-content-between gap-3">
               <div class="d-flex align-items-center gap-3">
                 <div>
-                  <label for="reportDate" class="form-label fw-bold mb-1 text-secondary">Select Historical Date</label>
+                  <label for="reportDate" class="form-label fw-bold mb-1 text-secondary">Select Date</label>
                   <input type="date" id="reportDate" class="form-control" style="width: 240px;" />
                 </div>
                 <button onclick="fetchReportData()" class="main-btn primary-btn btn-hover mt-4">
@@ -160,14 +299,44 @@
 
           <!-- Generated Print Content Report Area -->
           <div id="printReportArea">
+
+            <div class="d-none d-print-block mb-4" style="border-bottom: 2px solid #0f172a; padding-bottom: 15px; margin-bottom: 30px;">
+              <div class="d-flex justify-content-between align-items-end">
+                <div class="d-flex align-items-center gap-3">
+                  <img src="assets/images/logo/NN.jpeg" style="width: 55px; height: 55px; object-fit: cover; border-radius: 8px;" alt="Volt Vision">
+                  <div>
+                    <h1 style="font-size: 26px; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: 0.5px; text-transform: uppercase;">Volt Vision</h1>
+                    <p style="font-size: 11px; color: #4A6CF7; margin: 0; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px;">Rider Telemetry Analytics Engine</p>
+                  </div>
+                </div>
+                <div class="text-end">
+                  <h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">BEHAVIOR PERFORMANCE EVALUATION</h4>
+                  <p style="font-size: 11px; color: #64748b; margin: 0; font-weight: 500;">System Log Identity: <span style="color: #0f172a; font-weight: 600;">OFFICIAL REPORT</span></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
             <div class="row">
               <!-- Driver Radar Profile Block -->
               <div class="col-lg-6">
                 <div class="card-style mb-30">
-                  <h6 class="mb-15 text-medium">Driver Safety Profile Index</h6>
-                  <p class="text-sm text-gray mb-20">A multi-axis telemetry mapping evaluating motorcycle safety handling profiles.</p>
-                  <div class="chart-container">
-                    <canvas id="driverRadarChart"></canvas>
+                  <h6 class="mb-10 text-medium">Driver Safety Score Overview</h6>
+                  <p class="text-sm text-gray mb-15">Current safety rating optimized out of a maximum 100% index score.</p>
+                  <div class="chart-container" style="height: 160px; position: relative; margin: 0 auto; max-width: 320px;">
+                    <canvas id="driverScoreChart"></canvas>
+                    <div style="position: absolute; top: 65%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                      <span id="gaugeScoreValue" style="font-size: 32px; font-weight: 700; color: #222;">0</span>
+                      <span style="display: block; font-size: 11px; color: #888; font-weight: 600; letter-spacing: 0.5px; margin-top: -2px;">SCORE</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <div class="card-style mb-30">
+                  <h6 class="mb-10 text-medium">Harsh Incidents Frequency (Per KM)</h6>
+                  <p class="text-sm text-gray mb-15">The frequency rate of dangerous behavior events calculated relative to distance driven.</p>
+                  <div class="chart-container" style="height: 180px;">
+                    <canvas id="incidentsKmChart"></canvas>
                   </div>
                 </div>
               </div>
@@ -243,43 +412,65 @@
       document.getElementById('reportDate').value = today;
       document.getElementById('tableDate').innerText = today;
 
-      // Initialize global structure reference for Chart instance configuration
-      let radarChart;
+      // New Chart Instances References
+      let scoreChart;
+      let incidentsKmChart;
 
-      // 1. CHART.JS CONFIGURATION ENGINE: RADAR PROFILE STRUCTURE SETUP
-      function initializeRadarChart(smoothness = 0, compliance = 0, stability = 0, pacing = 0) {
-        const ctx = document.getElementById('driverRadarChart').getContext('2d');
-        
-        if (radarChart) {
-          radarChart.destroy(); // Destroy previous instances prior to reloading new datasets
-        }
-
-        radarChart = new Chart(ctx, {
-          type: 'radar',
+      // Initialize the new visual dashboard controls
+      function initializeNewCharts() {
+        // 1. Setup Driver Score Arc Gauge
+        const ctxScore = document.getElementById('driverScoreChart').getContext('2d');
+        scoreChart = new Chart(ctxScore, {
+          type: 'doughnut',
           data: {
-            labels: ['Smoothness', 'Speed Compliance', 'Cornering Stability', 'Pacing'],
             datasets: [{
-              label: 'Rider Operational Metrics (0-100 Rating Index)',
-              data: [smoothness, compliance, stability, pacing],
-              backgroundColor: 'rgba(74, 108, 247, 0.2)',
-              borderColor: '#4A6CF7',
-              pointBackgroundColor: '#4A6CF7',
-              pointBorderColor: '#fff',
-              pointHoverBackgroundColor: '#fff',
-              pointHoverBorderColor: '#4A6CF7',
-              borderWidth: 3,
-              tension: 0.1
+              data: [0, 100],
+              backgroundColor: ['#4A6CF7', '#Eef2f5'],
+              borderWidth: 0
             }]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            circumference: 180,
+            rotation: -90,
+            cutout: '80%',
+            plugins: {
+              legend: { display: false },
+              tooltip: { enabled: false }
+            }
+          }
+        });
+
+        // 2. Setup Harsh Incidents Per KM Horizontal Bar Graphic
+        const ctxIncidents = document.getElementById('incidentsKmChart').getContext('2d');
+        incidentsKmChart = new Chart(ctxIncidents, {
+          type: 'bar',
+          data: {
+            labels: ['Harsh Accel', 'Harsh Brake', 'Harsh Corner', 'Maneuvers'],
+            datasets: [{
+              label: 'Events per KM',
+              data: [0, 0, 0, 0],
+              backgroundColor: ['#ef4444', '#f97316', '#eab308', '#3b82f6'],
+              borderRadius: 6,
+              barThickness: 14
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: 'y', // Makes the bar chart horizontal and highly readable
+            plugins: {
+              legend: { display: false }
+            },
             scales: {
-              r: {
-                angleLines: { display: true },
-                suggestedMin: 0,
-                suggestedMax: 100,
-                ticks: { stepSize: 20 }
+              x: { 
+                beginAtZero: true,
+                grid: { display: false },
+                ticks: { precision: 2 }
+              },
+              y: {
+                grid: { display: false }
               }
             }
           }
@@ -315,7 +506,6 @@
         ref.once("value").then((snapshot) => {
           const d = snapshot.val();
           
-          // Fallback variables if no records exist for the selected timeline
           let dayEntries = [];
           let maxSpeedOnDay = 0;
           let latestDistance = 0;
@@ -327,40 +517,48 @@
           let totalHarshManeuver = 0;
 
           if (d) {
-            // Convert database snapshot entries object into a sorted array by timestamp
             const allEntries = Object.values(d);
             allEntries.sort((a, b) => a.timestamp - b.timestamp);
 
-            // Filter entries that match the selected date string (YYYY-MM-DD)
+            // Filter using local timezone instead of forcing UTC via toISOString()
             dayEntries = allEntries.filter(entry => {
               if (!entry.timestamp) return false;
-              const entryDateStr = new Date(entry.timestamp).toISOString().split('T')[0];
+              const localDate = new Date(entry.timestamp);
+              const entryDateStr = localDate.getFullYear() + '-' + 
+                                  String(localDate.getMonth() + 1).padStart(2, '0') + '-' + 
+                                  String(localDate.getDate()).padStart(2, '0');
               return entryDateStr === selectedDate;
             });
           }
 
-          // If entries exist for this specific day, calculate real-time summary statistics
           if (dayEntries.length > 0) {
-            // 1. Accumulate individual count events
+            const firstLog = dayEntries[0];
+            const finalLogOfTheDay = dayEntries[dayEntries.length - 1];
+
+            // Running cumulative total delta calculation logic
+            totalHarshAccel = Math.max(0, (finalLogOfTheDay.harshAccel || 0) - (firstLog.harshAccel || 0));
+            totalHarshBrake = Math.max(0, (finalLogOfTheDay.harshBrake || 0) - (firstLog.harshBrake || 0));
+            totalHarshCorner = Math.max(0, (finalLogOfTheDay.harshCorner || 0) - (firstLog.harshCorner || 0));
+            totalHarshManeuver = Math.max(0, (finalLogOfTheDay.harshManeuver || 0) - (firstLog.harshManeuver || 0));
+            
+            // 🔥 FIXED: Calculate actual distance driven today (End of day odometer - Start of day odometer)
+            const startDistance = firstLog.totalDistance || 0;
+            const endDistance = finalLogOfTheDay.totalDistance || 0;
+            latestDistance = Math.max(0, endDistance - startDistance);
+
+            // Loop solely to evaluate the true peak speed velocity reached
             dayEntries.forEach(entry => {
-              if (entry.harshAccel) totalHarshAccel++;
-              if (entry.harshBrake) totalHarshBrake++;
-              if (entry.harshCorner) totalHarshCorner++;
-              if (entry.harshManeuver) totalHarshManeuver++;
-              
               if (entry.speed && entry.speed > maxSpeedOnDay) {
                 maxSpeedOnDay = entry.speed;
               }
             });
 
-            // 2. Fetch trailing totals from the final log of the filtered target day
-            const finalLogOfTheDay = dayEntries[dayEntries.length - 1];
-            latestDistance = finalLogOfTheDay.totalDistance || 0;
             finalDriverScore = finalLogOfTheDay.driverScore !== undefined ? finalLogOfTheDay.driverScore : 100;
           }
 
           // Map real computed data points directly onto the UI DOM table cells
-          document.getElementById('tableDistance').innerText = latestDistance + " km";
+          // Added .toFixed(2) to clean up long floating-point decimal bugs
+          document.getElementById('tableDistance').innerText = latestDistance.toFixed(2) + " km";
           document.getElementById('tableMaxSpeed').innerText = maxSpeedOnDay + " km/h";
           document.getElementById('tableDriverScore').innerText = finalDriverScore;
           document.getElementById('tableHarshAccel').innerText = totalHarshAccel;
@@ -368,21 +566,36 @@
           document.getElementById('tableHarshCorner').innerText = totalHarshCorner;
           document.getElementById('tableHarshManeuver').innerText = totalHarshManeuver;
 
-          // 3. TELEMETRY MATH MATRIX: Map counts directly onto 0-100 index bands for the Spider Chart
-          // Smoothness diminishes with abrupt longitudinal forces (accel/brake deviations)
-          const smoothnessIndex = Math.max(0, 100 - (totalHarshAccel + totalHarshBrake) * 10);
-          
-          // Speed Compliance maps directly to the tracking evaluation profile score
-          const complianceIndex = finalDriverScore; 
-          
-          // Cornering Stability drops significantly with lateral drift incidents
-          const stabilityIndex = Math.max(0, 100 - (totalHarshCorner * 15));
-          
-          // Pacing evaluates overall control across erratic handling/maneuvers
-          const pacingIndex = Math.max(0, 100 - (totalHarshManeuver * 20));
+          // Calculate the Rates of Harsh Incidents per Kilometer Safely
+          const distanceVal = parseFloat(latestDistance) || 0;
+          const accelPerKm = distanceVal > 0 ? (totalHarshAccel / distanceVal) : 0;
+          const brakePerKm = distanceVal > 0 ? (totalHarshBrake / distanceVal) : 0;
+          const cornerPerKm = distanceVal > 0 ? (totalHarshCorner / distanceVal) : 0;
+          const maneuverPerKm = distanceVal > 0 ? (totalHarshManeuver / distanceVal) : 0;
 
-          // Re-render and plot the live data points onto your Spider Canvas layout
-          initializeRadarChart(smoothnessIndex, complianceIndex, stabilityIndex, pacingIndex);
+          // Update Score Gauge Configuration
+          scoreChart.data.datasets[0].data = [finalDriverScore, 100 - finalDriverScore];
+          
+          // Determine color dynamically depending on the telemetry score tier
+          let gaugeColor = '#28a745'; // Green
+          if (finalDriverScore < 50) gaugeColor = '#dc3545'; // Red
+          else if (finalDriverScore < 80) gaugeColor = '#ffc107'; // Yellow
+          
+          scoreChart.data.datasets[0].backgroundColor = [gaugeColor, '#eef2f5'];
+          scoreChart.update();
+
+          // Inject text values directly to the inner absolute label overlay
+          document.getElementById('gaugeScoreValue').innerText = finalDriverScore;
+          document.getElementById('gaugeScoreValue').style.color = gaugeColor;
+
+          // Bind calculated incident ratios into the horizontal bar chart
+          incidentsKmChart.data.datasets[0].data = [
+            accelPerKm.toFixed(2),
+            brakePerKm.toFixed(2),
+            cornerPerKm.toFixed(2),
+            maneuverPerKm.toFixed(2)
+          ];
+          incidentsKmChart.update();
           
           // Remove preloader view
           preloader.style.display = 'none';
@@ -392,9 +605,9 @@
           alert("Failed to sync historical reports from Firebase.");
         });
       }
-    // Generate initial evaluation report breakdown upon document initialization loading sequence bounds
+    // Generate initial evaluation report breakdown upon window load execution sequences
       window.onload = function() {
-        initializeRadarChart(85, 90, 78, 92);
+        initializeNewCharts();
         fetchReportData();
       };
     </script>

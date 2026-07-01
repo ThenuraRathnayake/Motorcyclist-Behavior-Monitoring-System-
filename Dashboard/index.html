@@ -50,6 +50,54 @@
         background-color: #4A6CF7;
         color: #fff;
       }
+      /* Premium Inline Logo Layout */
+.navbar-logo {
+  padding: 24px 20px !important; 
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07); /* Subtle separator line */
+  text-align: left;
+}
+
+.navbar-logo a {
+  display: flex;
+  flex-direction: row; /* Aligns icon and text horizontally side-by-side */
+  align-items: center;
+  gap: 12px;           /* Clean spacing between icon and text */
+  text-decoration: none;
+  width: 100%;
+}
+
+.navbar-logo img {
+  width: 168px;         /* Uniform corporate icon sizing */
+  height: 120px;
+  object-fit: cover;   /* Focuses directly on the central lightning graphic */
+  border-radius: 8px;  /* Smoothly rounded icon corners */
+  background: #f1f5f9; /* Subtle background for contrast */
+}
+
+.navbar-logo .brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.navbar-logo .brand-text h3 {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+}
+
+.navbar-logo .brand-text span {
+  color: #798BFF;      /* Highlighting subtitle accent color */
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+
     </style>
   </head>
   <body>
@@ -62,8 +110,7 @@
     <aside class="sidebar-nav-wrapper">
       <div class="navbar-logo">
         <a href="index.html">
-          <img src="assets/images/logo/logo.svg" alt="logo" />
-           <h3>VOLTVISIONS</h3>
+          <img src="assets/images/logo/2.png" alt="Volt Vision logo showing a stylized blue and orange lightning bolt above blue Volt Vision text" />
         </a>
       </div>
       <nav class="sidebar-nav">
@@ -118,7 +165,7 @@
                     <div class="profile-info">
                       <div class="info">
                         <div class="image">
-                          <img src="assets/images/profile/profile-image.png" alt="" />
+                          <img src="assets/images/profile/profile-image.png" alt="Profile avatar for Rider 01" />
                         </div>
                         <div>
                           <h6 class="fw-500">Rider 01</h6>
@@ -230,10 +277,27 @@
 
           </div>
 
+          
+                    <div class="row">
+
+            <!-- Speed Log Line Graph Block -->
+            <div class="col-lg-12">
+              <div class="card-style mb-30">
+                <div class="title d-flex flex-wrap align-items-center justify-content-between mb-20">
+                  <div class="left">
+                    <h6 class="text-medium mb-10">Speed History (Today)</h6>
+                  </div>
+                </div>
+                <div class="chart-wrapper">
+                  <canvas id="speedChart" style="width: 100%; height: 400px;"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
           <!-- Map and Graph Container Visuals -->
           <div class="row">
             <!-- Leaflet Live Tracking Map Block -->
-            <div class="col-lg-6">
+            <div class="col-lg-12">
               <div class="card-style mb-30">
                 <div class="title d-flex flex-wrap align-items-center justify-content-between mb-20">
                   <div class="left">
@@ -241,20 +305,6 @@
                   </div>
                 </div>
                 <div id="map"></div>
-              </div>
-            </div>
-
-            <!-- Speed Log Line Graph Block -->
-            <div class="col-lg-6">
-              <div class="card-style mb-30">
-                <div class="title d-flex flex-wrap align-items-center justify-content-between mb-20">
-                  <div class="left">
-                    <h6 class="text-medium mb-10">Speed History (Last 20 Log Points)</h6>
-                  </div>
-                </div>
-                <div class="chart-wrapper">
-                  <canvas id="speedChart" style="width: 100%; height: 400px;"></canvas>
-                </div>
               </div>
             </div>
           </div>
@@ -322,7 +372,6 @@ map.addControl(new L.Control.Reorient({ position: 'bottomright' }));
 
       // Create a persistent moving pin marker
       const riderMarker = L.marker([0, 0]).addTo(map);
-      const riderPath = L.polyline([], { color: '#4A6CF7', weight: 4, opacity: 0.7 }).addTo(map);
 
       // 2. INITIALIZE CHART.JS SPEED GRAPH
       const ctx = document.getElementById('speedChart').getContext('2d');
@@ -337,13 +386,28 @@ map.addControl(new L.Control.Reorient({ position: 'bottomright' }));
             backgroundColor: 'rgba(74, 108, 247, 0.1)',
             borderWidth: 3,
             tension: 0.3,
-            fill: true
+            fill: true,
+            
+            // 🔥 REMOVE DATA POINT DOTS
+            pointRadius: 0,       // Hides the dots during normal rendering
+            pointHoverRadius: 5   // Optional: reveals a dot only when you hover over the line
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          plugins: {
+              legend: { display: false },
+              tooltip: { enabled: false }
+            },
           scales: {
+            x: {
+              ticks: {
+                maxTicksLimit: 8,
+                maxRotation: 0,
+                autoSkip: true
+              }
+            },
             y: { beginAtZero: true }
           }
         }
@@ -380,7 +444,6 @@ map.addControl(new L.Control.Reorient({ position: 'bottomright' }));
               const newLatLng = new L.LatLng(currentLat, currentLon);
               latestLatLng = new L.LatLng(currentLat, currentLon);
               riderMarker.setLatLng(newLatLng);
-              riderPath.addLatLng(newLatLng);
               map.setView(newLatLng, 15); // Adjust auto-zoom index level here if necessary
             }
 
@@ -407,31 +470,42 @@ map.addControl(new L.Control.Reorient({ position: 'bottomright' }));
               scoreElement.style.color = "#dc3545"; // Danger Red
             }
           }
-
-          // 🔥 PREPARE CHART DATA
+          // 🔥 PREPARE CHART DATA FOR TODAY ONLY
           const labels = [];
           const speeds = [];
+
+          // Get today's local date string (YYYY-MM-DD)
+          const localToday = new Date();
+          const todayStr = localToday.getFullYear() + '-' + 
+                           String(localToday.getMonth() + 1).padStart(2, '0') + '-' + 
+                           String(localToday.getDate()).padStart(2, '0');
 
           entries.forEach(entry => {
             if (entry.timestamp && entry.speed !== undefined) {
               const time = new Date(entry.timestamp);
-              const label = time.getHours() + ":" + 
-                            String(time.getMinutes()).padStart(2, '0') + ":" + 
-                            String(time.getSeconds()).padStart(2, '0');
+              
+              // Get the entry's local date string
+              const entryDateStr = time.getFullYear() + '-' + 
+                                   String(time.getMonth() + 1).padStart(2, '0') + '-' + 
+                                   String(time.getDate()).padStart(2, '0');
 
-              labels.push(label);
-              speeds.push(entry.speed);
+              // Only include telemetry points recorded today
+              if (entryDateStr === todayStr) {
+                // FIXED TIME FORMAT: Strict HH:MM composition without seconds
+                const label = String(time.getHours()).padStart(2, '0') + ":" + 
+                              String(time.getMinutes()).padStart(2, '0');
+
+                labels.push(label);
+                speeds.push(entry.speed);
+              }
             }
           });
 
-          // Limit to last 20 runtime telemetry logs
-          const lastLabels = labels.slice(-20);
-          const lastSpeeds = speeds.slice(-20);
+          // 🔥 RE-RENDER GRAPH AXIS WITH ALL OF TODAY'S LOGS
+          chart.data.labels = labels;
+          chart.data.datasets[0].data = speeds;
+          chart.update();        
 
-          // 🔥 RE-RENDER GRAPH AXIS
-          chart.data.labels = lastLabels;
-          chart.data.datasets[0].data = lastSpeeds;
-          chart.update();
         }
       }); 
     </script>
