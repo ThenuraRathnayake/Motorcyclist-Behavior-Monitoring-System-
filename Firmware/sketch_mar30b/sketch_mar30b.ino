@@ -3,7 +3,7 @@
 #include <SPI.h>
 #include <SD.h>
 #include <Preferences.h>
-
+#include <ArduinoOTA.h>
 #include <WiFi.h>
 #include <TelnetStream.h>
 
@@ -48,7 +48,7 @@ float lastLon = 0;
 bool firstFix = true;
 float maxSpeed = 0;
 
-float lateralGs=0;
+float lateralGs = 0;
 
 // Event counters
 int harshAccelCount = 0;
@@ -59,6 +59,7 @@ int harshManeuverCount = 0;  // abrupt roll-rate spike (swerve/evasive maneuver)
 // Overspeed tracking
 unsigned long overspeedStart = 0;
 unsigned long overspeedTime = 0;
+unsigned long overSpeedDuration = 0;
 
 // ===== Non-blocking task scheduling =====
 unsigned long lastMpuSample = 0;
@@ -89,8 +90,8 @@ unsigned long lastHarshAccelTime = 0;
 unsigned long lastHarshBrakeTime = 0;
 unsigned long lastHarshCornerTime = 0;
 unsigned long lastHarshManeuverTime = 0;
-const unsigned long EVENT_COOLDOWN_MS = 15000;
-const unsigned long CORNER_EVENT_COOLDOWN_MS = 5000;
+unsigned long EVENT_COOLDOWN_MS = 15000;
+unsigned long CORNER_EVENT_COOLDOWN_MS = 5000;
 
 
 // ===== Cornering detection tuning (gyro-based, lean-invariant) =====
@@ -103,6 +104,8 @@ float HARSH_CORNER_G_THRESHOLD = 0.25;       // tune from real ride logs
 float HARSH_ROLL_RATE_DPS_THRESHOLD = 50.0;  // tune from real ride logs
 float HARSH_ACCEL_THRESHOLD = 0.3;
 float HARSH_BRAKE_THRESHOLD = 0.4;
+float overspeedThreshold = 20;
+
 
 bool sdWorking = true;
 
@@ -116,13 +119,11 @@ const unsigned long TELNET_CHECK_INTERVAL = 100;
 
 template<typename T>
 void print(const T &data) {
-  Serial.print(data);
   TelnetStream.print(data);
 }
 
 template<typename T>
 void println(const T &data) {
-  Serial.println(data);
   TelnetStream.println(data);
 }
 
@@ -130,7 +131,6 @@ void println(const T &data) {
 // module's actual output before trusting the cornering numbers below.
 
 void extractGPS(String data) {
-  println(data);
   int commas[10];
   int index = 0;
 
@@ -228,15 +228,23 @@ void saveThresholds() {
   prefs.putFloat("roll", HARSH_ROLL_RATE_DPS_THRESHOLD);
   prefs.putFloat("accel", HARSH_ACCEL_THRESHOLD);
   prefs.putFloat("brake", HARSH_BRAKE_THRESHOLD);
+  prefs.putFloat("speed", overspeedThreshold);
+  prefs.putULong("osDur", overSpeedDuration);
+  prefs.putULong("cooldown", EVENT_COOLDOWN_MS);
+  prefs.putULong("cCooldown", CORNER_EVENT_COOLDOWN_MS);
   prefs.end();
 }
 
 void loadThresholds() {
   prefs.begin("thresh", true);
-  HARSH_CORNER_G_THRESHOLD = prefs.getFloat("corner", 0.4);
-  HARSH_ROLL_RATE_DPS_THRESHOLD = prefs.getFloat("roll", 70.0);
-  HARSH_ACCEL_THRESHOLD = prefs.getFloat("accel", 1.0);
-  HARSH_BRAKE_THRESHOLD = prefs.getFloat("brake", 1.0);
+  HARSH_CORNER_G_THRESHOLD = prefs.getFloat("corner", 0.25);
+  HARSH_ROLL_RATE_DPS_THRESHOLD = prefs.getFloat("roll", 50.0);
+  HARSH_ACCEL_THRESHOLD = prefs.getFloat("accel", 0.3);
+  HARSH_BRAKE_THRESHOLD = prefs.getFloat("brake", 0.4);
+  overspeedThreshold = prefs.getFloat("speed", 20.0);
+  overSpeedDuration = prefs.getULong("osDur", 2000);
+  EVENT_COOLDOWN_MS = prefs.getULong("cooldown", 15000);
+  CORNER_EVENT_COOLDOWN_MS = prefs.getULong("cCooldown", 5000);
   prefs.end();
 }
 
@@ -707,18 +715,15 @@ void pollGPS() {
     print("Speed: ");
     println(speed);
 
-    print("lateralGs: ");
-    println(lateralGs);
-
     if (speed < 0) speed = 0;
 
     // ===== Overspeed Logic =====
-    if (speed > 20) {
+    if (speed > overspeedThreshold) {
       println("overspeeding!!!!!!!!!!!!!!!!");
       if (overspeedStart == 0) {
         overspeedStart = millis();
       }
-      if (millis() - overspeedStart > 2000) {
+      if (millis() - overspeedStart > overSpeedDuration) {
         println("Overspeed Warning!");
         digitalWrite(BUZZER, LOW);
       }
@@ -918,12 +923,13 @@ void handleTelnet() {
         println("======================================");
       }
     } else if (cmd.startsWith("set ")) {
-      // format: "set corner 0.35" / "set roll 65" / "set accel 0.9" / "set brake 0.9"
+      // format: "set <param> <value>"
+      // params: corner / roll / accel / brake / speed / osdur / cooldown / ccooldown
       String args = cmd.substring(4);
       int spaceIdx = args.indexOf(' ');
 
       if (spaceIdx == -1) {
-        println("Usage: set <corner|roll|accel|brake> <value>");
+        println("Usage: set <corner|roll|accel|brake|speed|osdur|cooldown|ccooldown> <value>");
       } else {
         String param = args.substring(0, spaceIdx);
         float value = args.substring(spaceIdx + 1).toFloat();
@@ -944,8 +950,27 @@ void handleTelnet() {
           HARSH_BRAKE_THRESHOLD = value;
           print("brake threshold set to: ");
           println(value);
+        } else if (param == "speed") {
+          overspeedThreshold = value;
+          print("overspeed threshold set to: ");
+          println(value);
+        } else if (param == "osdur") {
+          overSpeedDuration = (unsigned long)value;
+          print("overspeed warning duration set to: ");
+          print(overSpeedDuration);
+          println(" ms");
+        } else if (param == "cooldown") {
+          EVENT_COOLDOWN_MS = (unsigned long)(value * 1000);
+          print("event cooldown set to: ");
+          print(EVENT_COOLDOWN_MS);
+          println(" ms");
+        } else if (param == "ccooldown") {
+          CORNER_EVENT_COOLDOWN_MS = (unsigned long)(value * 1000);
+          print("corner cooldown set to: ");
+          print(CORNER_EVENT_COOLDOWN_MS);
+          println(" ms");
         } else {
-          println("Unknown param. Use: corner / roll / accel / brake");
+          println("Unknown param. Use: corner / roll / accel / brake / speed / osdur / cooldown / ccooldown");
         }
 
         saveThresholds();
@@ -954,15 +979,26 @@ void handleTelnet() {
 
     } else if (cmd == "thresholds") {
       println("=== Current Thresholds ===");
-      print("corner: ");
+      print("corner:    ");
       println(HARSH_CORNER_G_THRESHOLD);
-      print("roll:   ");
+      print("roll:      ");
       println(HARSH_ROLL_RATE_DPS_THRESHOLD);
-      print("accel:  ");
+      print("accel:     ");
       println(HARSH_ACCEL_THRESHOLD);
-      print("brake:  ");
+      print("brake:     ");
       println(HARSH_BRAKE_THRESHOLD);
-      println("=========================");
+      print("speed:     ");
+      println(overspeedThreshold);
+      print("osdur:     ");
+      print(overSpeedDuration);
+      println(" ms");
+      print("cooldown:  ");
+      print(EVENT_COOLDOWN_MS / 1000);
+      println(" s");
+      print("ccooldown: ");
+      print(CORNER_EVENT_COOLDOWN_MS / 1000);
+      println(" s");
+      println("==========================");
 
     } else if (cmd == "corner") {
       println("Streaming corner data - type any key to stop");
@@ -1048,6 +1084,27 @@ void setup() {
   TelnetStream.begin(2323);
   Serial.begin(115200);
   println("Telnet server started!");
+
+  //OTA
+  ArduinoOTA.setHostname("moto-telematics");
+  ArduinoOTA.setPassword("ota1234");  // change this
+
+  ArduinoOTA.onStart([]() {
+    println("OTA update starting...");
+  });
+
+  ArduinoOTA.onEnd([]() {
+    println("OTA complete - rebooting");
+  });
+
+  ArduinoOTA.onError([](ota_error_t error) {
+    print("OTA error: ");
+    println(error);
+  });
+
+  ArduinoOTA.begin();
+  println("OTA ready");
+
   // MPU6050
   Wire.begin(21, 22);
   mpu.initialize();
@@ -1123,6 +1180,7 @@ void setup() {
 
 // ------------------- LOOP -------------------
 void loop() {
+  ArduinoOTA.handle();
   unsigned long now = millis();
 
   // ---- High-rate accel sampling (harsh event detection) ----

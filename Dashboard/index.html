@@ -294,6 +294,34 @@
               </div>
             </div>
           </div>
+          <div class="row" id="incident-log-section" style="display: none; margin-bottom: 30px;">
+  <div class="col-lg-12">
+    <div class="card-style">
+      <div class="title d-flex justify-content-between align-items-center mb-20">
+        <div>
+          <h5 class="text-medium mb-2" id="incident-section-title">Harsh Events Breakdown</h5>
+          <p class="text-sm text-gray">Click on any recorded incident below to reveal its exact timeline stamp and spot coordinates on the tracker map layout above.</p>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('incident-log-section').style.display='none'">Close Logs</button>
+      </div>
+      <div class="table-wrapper table-responsive">
+        <table class="table text-center table-hover">
+          <thead>
+            <tr>
+              <th><h6># No.</h6></th>
+              <th><h6>Type of Infraction</h6></th>
+              <th><h6>Timestamp</h6></th>
+              <th><h6>Recorded Speed</h6></th>
+              <th><h6>Action</h6></th>
+            </tr>
+          </thead>
+          <tbody id="incident-table-body">
+            </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
           <!-- Map and Graph Container Visuals -->
           <div class="row">
             <!-- Leaflet Live Tracking Map Block -->
@@ -334,180 +362,259 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <script>
-      // 1. INITIALIZE THE LIVE LEAFLET MAP (Defaulted to 0,0 zoom 2 until Firebase updates)
-      const map = L.map('map').setView([0, 0], 2);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap contributors'
-      }).addTo(map);
-      // 1.5. CREATE CUSTOM REORIENT BUTTON CONTROL
+      // 1. INITIALIZE THE LIVE LEAFLET MAP
+const map = L.map('map').setView([0, 0], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+// 1.5. CREATE CUSTOM REORIENT BUTTON CONTROL
 L.Control.Reorient = L.Control.extend({
   onAdd: function(map) {
-    // Create a container div for the button
     const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
-    
-    // Create the button element
     const button = L.DomUtil.create('button', 'leaflet-control-reorient', container);
-    button.innerHTML = '<i class="lni lni-map-marker"></i>'; // Target emoji (or use an icon like <i class="lni lni-target"></i>)
+    button.innerHTML = '<i class="lni lni-map-marker"></i>'; 
     button.title = "Reorient to Rider";
 
-    // Handle button click
     L.DomEvent.on(button, 'click', function(e) {
       L.DomEvent.stopPropagation(e);
       L.DomEvent.preventDefault(e);
-      
       if (latestLatLng) {
-        map.setView(latestLatLng, 15); // Smoothly fly or snap back to location
+        map.setView(latestLatLng, 15); 
       } else {
         alert("No GPS data received yet!");
       }
     });
-
     return container;
   }
 });
-
-// Instantiate and add the control to the top-right corner of the map
 map.addControl(new L.Control.Reorient({ position: 'bottomright' }));
 
-      // Create a persistent moving pin marker
-      const riderMarker = L.marker([0, 0]).addTo(map);
+const riderMarker = L.marker([0, 0]).addTo(map);
 
-      // 2. INITIALIZE CHART.JS SPEED GRAPH
-      const ctx = document.getElementById('speedChart').getContext('2d');
-      const chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: [],
-          datasets: [{
-            label: 'Speed (km/h)',
-            data: [],
-            borderColor: '#4A6CF7',
-            backgroundColor: 'rgba(74, 108, 247, 0.1)',
-            borderWidth: 3,
-            tension: 0.3,
-            fill: true,
-            
-            // 🔥 REMOVE DATA POINT DOTS
-            pointRadius: 0,       // Hides the dots during normal rendering
-            pointHoverRadius: 5   // Optional: reveals a dot only when you hover over the line
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-              legend: { display: false },
-              tooltip: { enabled: false }
-            },
-          scales: {
-            x: {
-              ticks: {
-                maxTicksLimit: 8,
-                maxRotation: 0,
-                autoSkip: true
-              }
-            },
-            y: { beginAtZero: true }
+// 2. INITIALIZE CHART.JS SPEED GRAPH
+const ctx = document.getElementById('speedChart').getContext('2d');
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Speed (km/h)',
+      data: [],
+      borderColor: '#4A6CF7',
+      backgroundColor: 'rgba(74, 108, 247, 0.1)',
+      borderWidth: 3,
+      tension: 0.3,
+      fill: true,
+      pointRadius: 0,       
+      pointHoverRadius: 5   
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { enabled: false } },
+    scales: { x: { ticks: { maxTicksLimit: 8, maxRotation: 0, autoSkip: true } }, y: { beginAtZero: true } }
+  }
+});
+
+// 3. FIREBASE CONFIGURATION
+const firebaseConfig = {
+  databaseURL: "https://motorcyclist-monitoring-system-default-rtdb.firebaseio.com/"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const ref = db.ref("data");
+
+let latestLatLng = null;
+
+// Global repositories mapping arrays of arrays keeping historical violations tracking lists split dynamically
+const todayIncidents = {
+  accel: [],
+  brake: [],
+  corner: [],
+  maneuver: []
+};
+
+ref.on("value", (snapshot) => {
+  const d = snapshot.val();
+  if (d) {
+    const entries = Object.values(d);
+    entries.sort((a, b) => a.timestamp - b.timestamp);
+
+    const latest = entries[entries.length - 1];
+    if (latest) {
+      const currentLat = latest.lat || 0;
+      const currentLon = latest.lon || 0;
+
+      if(currentLat !== 0 && currentLon !== 0) {
+        const newLatLng = new L.LatLng(currentLat, currentLon);
+        latestLatLng = new L.LatLng(currentLat, currentLon);
+        riderMarker.setLatLng(newLatLng);
+      }
+
+      document.getElementById("overspeed").innerText = (latest.overspeedTime || 0) + " sec";
+      document.getElementById("accel").innerText = latest.harshAccel || 0;
+      document.getElementById("brake").innerText = latest.harshBrake || 0;
+      document.getElementById("corner").innerText = latest.harshCorner || 0;
+      document.getElementById("maneuver").innerText = latest.harshManeuver || 0;
+      document.getElementById("distance").innerText = (latest.totalDistance || 0) + " km";
+      document.getElementById("maxSpeed").innerText = latest.maxSpeed || 0;
+      
+      const scoreElement = document.getElementById("score");
+      const driverScore = latest.driverScore || 0;
+      scoreElement.innerText = driverScore;
+
+      if (driverScore >= 80) scoreElement.style.color = "#28a745"; 
+      else if (driverScore >= 50) scoreElement.style.color = "#ffc107"; 
+      else scoreElement.style.color = "#dc3545"; 
+    }
+
+    // 4. PARSE LOG HISTORIES FRESH ON REALTIME CHANGES
+    const labels = [];
+    const speeds = [];
+    const localToday = new Date();
+    const todayStr = localToday.getFullYear() + '-' + 
+                     String(localToday.getMonth() + 1).padStart(2, '0') + '-' + 
+                     String(localToday.getDate()).padStart(2, '0');
+
+    // Reset localized processing array references
+    todayIncidents.accel = [];
+    todayIncidents.brake = [];
+    todayIncidents.corner = [];
+    todayIncidents.maneuver = [];
+
+    let lastAccel = 0, lastBrake = 0, lastCorner = 0, lastManeuver = 0;
+
+    entries.forEach(entry => {
+      if (entry.timestamp) {
+        const time = new Date(entry.timestamp);
+        const entryDateStr = time.getFullYear() + '-' + 
+                             String(time.getMonth() + 1).padStart(2, '0') + '-' + 
+                             String(time.getDate()).padStart(2, '0');
+
+        if (entryDateStr === todayStr) {
+          // Whenever counts shift values forward, a clean incident footprint log record triggers capturing
+          if (entry.harshAccel > lastAccel) {
+            todayIncidents.accel.push(entry);
+          }
+          if (entry.harshBrake > lastBrake) {
+            todayIncidents.brake.push(entry);
+          }
+          if (entry.harshCorner > lastCorner) {
+            todayIncidents.corner.push(entry);
+          }
+          if (entry.harshManeuver > lastManeuver) {
+            todayIncidents.maneuver.push(entry);
+          }
+
+          lastAccel = entry.harshAccel || 0;
+          lastBrake = entry.harshBrake || 0;
+          lastCorner = entry.harshCorner || 0;
+          lastManeuver = entry.harshManeuver || 0;
+
+          if (entry.speed !== undefined) {
+            const label = String(time.getHours()).padStart(2, '0') + ":" + 
+                          String(time.getMinutes()).padStart(2, '0');
+            labels.push(label);
+            speeds.push(entry.speed);
           }
         }
-      });
+      }
+    });
 
-      // 3. FIREBASE INTEGRATION ENGINE
-      const firebaseConfig = {
-        databaseURL: "https://motorcyclist-monitoring-system-default-rtdb.firebaseio.com/"
-      };
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = speeds;
+    chart.update();        
+  }
+});
 
-      firebase.initializeApp(firebaseConfig);
-      const db = firebase.database();
-      const ref = db.ref("data");
+// 5. INTERACTION ROUTER FOR GENERATING BREAKDOWN SUB-LISTINGS
+function displayEventBreakdown(key, titleLabel) {
+  const incidents = todayIncidents[key];
+  const section = document.getElementById("incident-log-section");
+  const title = document.getElementById("incident-section-title");
+  const tbody = document.getElementById("incident-table-body");
 
-      let latestLatLng = null;
+  // Show container block framework and configure heading
+  section.style.display = "block";
+  title.innerText = `${titleLabel} Incidents — Detailed Breakdown`;
+  tbody.innerHTML = "";
 
-      ref.on("value", (snapshot) => {
-        const d = snapshot.val();
-        console.log("Data updated:", d);
+  if (!incidents || incidents.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-muted">No ${titleLabel} logs found registered for today.</td></tr>`;
+  } else {
+    incidents.forEach((incident, index) => {
+      const dateObj = new Date(incident.timestamp);
+      const formattedTime = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${index + 1}</td>
+        <td><span class="status-btn text-danger bg-light p-1 rounded">${titleLabel}</span></td>
+        <td><strong>${formattedTime}</strong></td>
+        <td>${incident.speed || 0} km/h</td>
+        <td>
+          <button class="main-btn primary-btn btn-sm btn-hover rounded-full py-1 px-3" 
+                  onclick="focusIncidentMap(${incident.lat}, ${incident.lon}, '${titleLabel}', '${formattedTime}')">
+            View on Map
+          </button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
 
-        if (d) {
-          const entries = Object.values(d);
-          entries.sort((a, b) => a.timestamp - b.timestamp);
+  // Smooth anchor viewport alignment drop down scroll execution
+  section.scrollIntoView({ behavior: 'smooth' });
+}
 
-          const latest = entries[entries.length - 1];
-          console.log("Latest entry:", latest);
-          
-          if (latest) {
-            const currentLat = latest.lat || 0;
-            const currentLon = latest.lon || 0;
+// 6. ZOOM ENGINE AND POPUP RENDERER ON MAP TARGET SELECTIONS
+function focusIncidentMap(lat, lon, label, timeStr) {
+  if (!lat || !lon || lat === 0 || lon === 0) {
+    alert("Invalid GPS positioning coordinates on record for this telemetry milestone.");
+    return;
+  }
+  
+  const coordinateTarget = new L.LatLng(lat, lon);
+  map.setView(coordinateTarget, 17); // Snaps camera point close up down on ground view layers
+  
+  // Launch context dialogue pin bubble above coordinates instantly
+  L.popup()
+    .setLatLng(coordinateTarget)
+    .setContent(`
+      <div style="font-family: 'Inter', sans-serif; padding: 5px;">
+        <h6 style="color: #dc3545; margin-bottom: 5px;">⚠️ ${label}</h6>
+        <strong>Time:</strong> ${timeStr}<br>
+        <strong>GPS:</strong> ${lat.toFixed(5)}, ${lon.toFixed(5)}
+      </div>
+    `)
+    .openOn(map);
 
-            // Update Map Target Position dynamically
-            if(currentLat !== 0 && currentLon !== 0) {
-              const newLatLng = new L.LatLng(currentLat, currentLon);
-              latestLatLng = new L.LatLng(currentLat, currentLon);
-              riderMarker.setLatLng(newLatLng);
-              map.setView(newLatLng, 15); // Adjust auto-zoom index level here if necessary
-            }
+  // Auto-scroll screen window viewport focus safely upwards framing back standard map visibility parameters
+  document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
+}
 
-            // Update Remaining Behavioral Dashboard Indicators
-            document.getElementById("overspeed").innerText = (latest.overspeedTime || 0) + " sec";
-            document.getElementById("accel").innerText = latest.harshAccel || 0;
-            document.getElementById("brake").innerText = latest.harshBrake || 0;
-            document.getElementById("corner").innerText = latest.harshCorner || 0;
-            document.getElementById("maneuver").innerText = latest.harshManeuver || 0;
-            document.getElementById("distance").innerText = (latest.totalDistance || 0) + " km";
-            document.getElementById("maxSpeed").innerText = latest.maxSpeed || 0;
-            document.getElementById("score").innerText = latest.driverScore || 0;
+// 7. CARD CLICK EVENT HANDLERS CONFIGURATION
+document.addEventListener("DOMContentLoaded", () => {
+  const bindCardAction = (elementId, dataKey, humanName) => {
+    const textTarget = document.getElementById(elementId);
+    if(textTarget) {
+      const card = textTarget.closest(".icon-card");
+      if(card) {
+        card.style.cursor = "pointer";
+        card.addEventListener("click", () => displayEventBreakdown(dataKey, humanName));
+      }
+    }
+  };
 
-            const scoreElement = document.getElementById("score");
-            const driverScore = latest.driverScore || 0;
-            scoreElement.innerText = driverScore;
-
-            // Dynamically style based on driving quality thresholds
-            if (driverScore >= 80) {
-              scoreElement.style.color = "#28a745"; // Success Green
-            } else if (driverScore >= 50) {
-              scoreElement.style.color = "#ffc107"; // Warning Orange
-            } else {
-              scoreElement.style.color = "#dc3545"; // Danger Red
-            }
-          }
-          // 🔥 PREPARE CHART DATA FOR TODAY ONLY
-          const labels = [];
-          const speeds = [];
-
-          // Get today's local date string (YYYY-MM-DD)
-          const localToday = new Date();
-          const todayStr = localToday.getFullYear() + '-' + 
-                           String(localToday.getMonth() + 1).padStart(2, '0') + '-' + 
-                           String(localToday.getDate()).padStart(2, '0');
-
-          entries.forEach(entry => {
-            if (entry.timestamp && entry.speed !== undefined) {
-              const time = new Date(entry.timestamp);
-              
-              // Get the entry's local date string
-              const entryDateStr = time.getFullYear() + '-' + 
-                                   String(time.getMonth() + 1).padStart(2, '0') + '-' + 
-                                   String(time.getDate()).padStart(2, '0');
-
-              // Only include telemetry points recorded today
-              if (entryDateStr === todayStr) {
-                // FIXED TIME FORMAT: Strict HH:MM composition without seconds
-                const label = String(time.getHours()).padStart(2, '0') + ":" + 
-                              String(time.getMinutes()).padStart(2, '0');
-
-                labels.push(label);
-                speeds.push(entry.speed);
-              }
-            }
-          });
-
-          // 🔥 RE-RENDER GRAPH AXIS WITH ALL OF TODAY'S LOGS
-          chart.data.labels = labels;
-          chart.data.datasets[0].data = speeds;
-          chart.update();        
-
-        }
-      }); 
+  bindCardAction("accel", "accel", "Harsh Acceleration");
+  bindCardAction("brake", "brake", "Harsh Braking");
+  bindCardAction("corner", "corner", "Harsh Cornering");
+  bindCardAction("maneuver", "maneuver", "Harsh Maneuver");
+});
+      
     </script>
   </body>
 </html>
