@@ -66,7 +66,7 @@ The custom **Altium PCB** connects the ESP32, IMU, microSD module, buzzer, and m
 
 | SolidWorks enclosure | Assembled PCB |
 | :---: | :---: |
-| <img src="docs/images/enclosure-cad.png" width="360" alt="SolidWorks render of the enclosure with its lid lifted to show the circuit board"> | <img src="docs/images/assembled-pcb.jpg" width="360" alt="Populated Volt Vision PCB with ESP32 module, terminal blocks, and bulk capacitors"> |
+| <img src="docs/images/enclosure-cad.png" width="360" alt="SolidWorks render of the enclosure with its lid lifted to show the circuit board"> | <img src="docs/images/assembled-pcb.png" width="360" alt="Populated Volt Vision PCB with ESP32 module, terminal blocks, and bulk capacitors"> |
 
 The project report estimates **LKR 9,453** in production costs per unit, including LKR 9,433 in direct materials and LKR 20 in indirect costs.
 
