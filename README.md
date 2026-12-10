@@ -12,7 +12,7 @@
 
 <p align="center">
   <img src="docs/images/motorcycle-installation.png" width="850" alt="Volt Vision prototype mounted beneath a motorcycle seat, with its power wiring visible">
-  <br><em>The Volt Vision prototype installed beneath a motorcycle seat.</em>
+  <br><em>The Volt Vision prototype</em>
 </p>
 
 Team Volt Vision built a motorcycle-mounted prototype for rider training, rental fleet monitoring, and usage-based insurance research. It detects harsh riding events, computes a 0–100 rider score, and sends trip telemetry over GPRS without requiring a rider's phone. A microSD card keeps a local CSV log when cellular coverage is unavailable.
